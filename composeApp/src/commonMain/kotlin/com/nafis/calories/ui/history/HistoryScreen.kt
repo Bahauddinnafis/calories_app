@@ -44,10 +44,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nafis.calories.domain.model.DailyTargetCalculator
 import com.nafis.calories.domain.model.MealEntry
-import com.nafis.calories.ui.theme.CarbColor
 import com.nafis.calories.ui.theme.DangerColor
 import com.nafis.calories.ui.theme.Primary
-import com.nafis.calories.ui.theme.ProteinBgColor
+import com.nafis.calories.ui.theme.PrimaryAccent
 import com.nafis.calories.ui.theme.Spacing
 import com.nafis.calories.utils.DailyTotals
 import com.nafis.calories.utils.DateFormat
@@ -146,7 +145,7 @@ fun HistoryScreen(
 
                         val barColor = when {
                             energyKcal > maxTarget -> DangerColor
-                            isToday -> CarbColor
+                            isToday -> PrimaryAccent
                             else -> Primary
                         }
 
@@ -230,7 +229,7 @@ fun HistoryScreen(
                                 Surface(
                                     modifier = Modifier.size(42.dp),
                                     shape = RoundedCornerShape(12.dp),
-                                    color = ProteinBgColor
+                                    color = MaterialTheme.colorScheme.primaryContainer
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(

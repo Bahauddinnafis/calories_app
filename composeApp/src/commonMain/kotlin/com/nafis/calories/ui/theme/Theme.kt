@@ -12,10 +12,14 @@ private val LightColorScheme = lightColorScheme(
     onPrimary = Color.White,
     primaryContainer = PrimarySoft,
     onPrimaryContainer = PrimaryVariant,
-    secondary = PrimaryVariant,
+    secondary = PrimaryAccent,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE2E8F0),
-    onSecondaryContainer = LightTextPrimary,
+    secondaryContainer = Color(0xFFFEF3C7),
+    onSecondaryContainer = Color(0xFF78350F),
+    tertiary = ProteinColor,
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFFFE4E6),
+    onTertiaryContainer = Color(0xFF9F1239),
     background = LightBackground,
     onBackground = LightTextPrimary,
     surface = LightSurface,
@@ -23,26 +27,28 @@ private val LightColorScheme = lightColorScheme(
     surfaceVariant = LightSurfaceVariant,
     onSurfaceVariant = LightTextSecondary,
     outline = Color(0xFFE2E8F0),
-    outlineVariant = Color(0xFFCBD5E1)
+    outlineVariant = Color(0xFFE5E7EB)
 )
 
 private val DarkColorScheme = darkColorScheme(
     primary = PrimaryDark,
     onPrimary = DarkBackground,
-    primaryContainer = Primary.copy(alpha = 0.2f),
+    primaryContainer = Primary.copy(alpha = 0.25f),
     onPrimaryContainer = PrimaryDark,
-    secondary = PrimaryDark,
+    secondary = PrimaryAccent,
     onSecondary = DarkBackground,
     secondaryContainer = DarkSurfaceVariant,
     onSecondaryContainer = DarkTextPrimary,
+    tertiary = ProteinColor,
+    onTertiary = DarkBackground,
     background = DarkBackground,
     onBackground = DarkTextPrimary,
     surface = DarkSurface,
     onSurface = DarkTextPrimary,
     surfaceVariant = DarkSurfaceVariant,
     onSurfaceVariant = DarkTextSecondary,
-    outline = Color(0xFF1E293B),
-    outlineVariant = Color(0xFF334155)
+    outline = Color(0xFF1C2E23),
+    outlineVariant = Color(0xFF284132)
 )
 
 @Composable

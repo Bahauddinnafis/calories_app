@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nafis.calories.domain.model.AddOnSelection
 import com.nafis.calories.domain.model.IngredientCorrection
@@ -480,7 +481,7 @@ private fun AddOnChip(
     val label = option.energyKcal?.let { "${option.name} (+${it.roundToInt()} kkal)" } ?: option.name
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = if (isSelected) ProteinBgColor else MaterialTheme.colorScheme.surface,
+        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             1.5.dp,
             if (isSelected) Primary else MaterialTheme.colorScheme.outline
@@ -492,6 +493,8 @@ private fun AddOnChip(
             style = MaterialTheme.typography.labelMedium,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
             color = if (isSelected) Primary else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
         )
     }

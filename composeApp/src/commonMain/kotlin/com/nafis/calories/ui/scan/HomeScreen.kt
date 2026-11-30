@@ -1,5 +1,8 @@
 package com.nafis.calories.ui.scan
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -11,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -84,7 +88,6 @@ import com.nafis.calories.ui.theme.CarbBgColor
 import com.nafis.calories.ui.theme.CarbColor
 import com.nafis.calories.ui.theme.FatColor
 import com.nafis.calories.ui.theme.Primary
-import com.nafis.calories.ui.theme.ProteinBgColor
 import com.nafis.calories.ui.theme.ProteinColor
 import com.nafis.calories.ui.theme.Spacing
 import com.nafis.calories.ui.theme.WaterBgColor
@@ -189,6 +192,11 @@ fun HomeScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             val progressFraction = (today.energyKcal.toFloat() / targetKcal.coerceAtLeast(1)).coerceIn(0f, 1f)
+                            val animatedProgress by animateFloatAsState(
+                                targetValue = progressFraction,
+                                animationSpec = tween(durationMillis = 800, easing = FastOutSlowInEasing),
+                                label = "calorie_donut_progress"
+                            )
                             val trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                             Canvas(modifier = Modifier.fillMaxSize()) {
                                 drawCircle(
@@ -199,7 +207,7 @@ fun HomeScreen(
                                 drawArc(
                                     color = Primary,
                                     startAngle = -90f,
-                                    sweepAngle = 360f * progressFraction,
+                                    sweepAngle = 360f * animatedProgress,
                                     useCenter = false,
                                     style = Stroke(width = 11.dp.toPx(), cap = StrokeCap.Round)
                                 )
@@ -280,14 +288,14 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         MacroBarItem(
-                            label = "Karbo",
+                            label = "Karbo (Tenaga)",
                             consumedG = today.carbohydrateG,
                             targetG = targets.carbohydrateG.formatKcalInt(),
                             barColor = CarbColor,
                             modifier = Modifier.weight(1f)
                         )
                         MacroBarItem(
-                            label = "Protein",
+                            label = "Lauk (Protein)",
                             consumedG = today.proteinG,
                             targetG = targets.proteinG.formatKcalInt(),
                             barColor = ProteinColor,
@@ -725,7 +733,7 @@ private fun DailyInsightCard(insight: DailyInsight) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = ProteinBgColor),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         border = BorderStroke(1.dp, Primary.copy(alpha = 0.3f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
@@ -823,7 +831,7 @@ private fun QuickActionBar(
             subtitle = "Menu terakhir",
             icon = Icons.Default.FlashOn,
             iconTint = Primary,
-            iconBackground = ProteinBgColor,
+            iconBackground = MaterialTheme.colorScheme.primaryContainer,
             onClick = onQuickLog,
             modifier = Modifier.weight(1f)
         )
@@ -895,6 +903,11 @@ private fun MacroBarItem(
     modifier: Modifier = Modifier
 ) {
     val progress = (consumedG.toFloat() / targetG.coerceAtLeast(1)).coerceIn(0f, 1f)
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress,
+        animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
+        label = "macro_bar_progress"
+    )
 
     Column(modifier = modifier) {
         Text(
@@ -915,10 +928,10 @@ private fun MacroBarItem(
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth(animatedProgress)
+                    .fillMaxHeight()
                     .clip(CircleShape)
                     .background(barColor)
-                    .padding(end = (1 - progress).dp)
             )
         }
 
@@ -993,7 +1006,7 @@ private fun MealRecommendationTile(
             Surface(
                 modifier = Modifier.size(42.dp),
                 shape = RoundedCornerShape(12.dp),
-                color = ProteinBgColor
+                color = MaterialTheme.colorScheme.primaryContainer
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(

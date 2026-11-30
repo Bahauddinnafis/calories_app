@@ -1,561 +1,447 @@
 package com.nafis.calories.ui.scan
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CenterFocusWeak
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.FlashOff
+import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.outlined.CenterFocusStrong
+import androidx.compose.material.icons.outlined.NoPhotography
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.nafis.calories.ui.permission.CameraNotice
+import com.nafis.calories.ui.permission.CameraPermissionContent
 import com.nafis.calories.ui.platform.CameraController
+import com.nafis.calories.ui.platform.CameraPermissionState
 import com.nafis.calories.ui.platform.CameraPreview
+import com.nafis.calories.ui.platform.CameraState
 import com.nafis.calories.ui.platform.rememberCameraController
 import com.nafis.calories.ui.platform.rememberGalleryPicker
-import com.nafis.calories.ui.theme.Primary
-import com.nafis.calories.ui.theme.PrimaryDark
-import kotlinx.coroutines.CoroutineScope
+import com.nafis.calories.ui.theme.CameraColors
+import com.nafis.calories.ui.theme.CaloriesTheme
+import com.nafis.calories.ui.theme.Spacing
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.time.TimeSource
+import kotlin.math.ceil
 
-enum class ScanMode {
-    REALTIME,
-    CAMERA,
-    GALLERY
-}
+private const val AUTO_SCAN_DURATION_MS = 3_000
+private const val AUTO_SCAN_SECONDS = AUTO_SCAN_DURATION_MS / 1_000
+private const val TIP_ROTATION_MS = 4_000L
+private const val CAPTURE_FAILED_MESSAGE = "Foto belum berhasil diambil. Coba lagi."
+private const val GALLERY_FAILED_MESSAGE = "Foto dari galeri tidak bisa dibaca. Coba pilih foto lain."
 
-private val ScreenBackground = Color(0xFF0B0F17)
-private val Slate800 = Color(0xFF1E293B)
-private val Slate700 = Color(0xFF334155)
-private val Slate400 = Color(0xFF94A3B8)
-private const val HOLD_DURATION_MS = 1_500L
+private val ScanTips = listOf(
+    "Foto dari atas agar seluruh makanan terlihat",
+    "Pastikan seluruh piring masuk ke dalam bingkai",
+    "Satu porsi per foto agar hasil lebih akurat",
+    "Ketuk layar untuk fokus, cubit untuk zoom"
+)
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MultiModeScannerScreen(
+    permission: CameraPermissionState,
     onImageReady: (ByteArray) -> Unit,
     onBack: () -> Unit
 ) {
+    val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    fun showMessage(message: String) {
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+    val openGallery = rememberGalleryPicker(
+        onImagePicked = onImageReady,
+        onFailure = { showMessage(GALLERY_FAILED_MESSAGE) }
+    )
+
+    CaloriesTheme(darkTheme = true) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(CameraColors.Background)
+        ) {
+            if (permission.isGranted) {
+                CameraScanner(
+                    onImageReady = onImageReady,
+                    onOpenGallery = openGallery,
+                    onCaptureFailed = { showMessage(CAPTURE_FAILED_MESSAGE) },
+                    onBack = onBack
+                )
+            } else {
+                CameraPermissionContent(
+                    permanentlyDenied = permission.isPermanentlyDenied,
+                    onRequest = permission::request,
+                    onPickGallery = openGallery,
+                    onClose = onBack
+                )
+            }
+
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 64.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun CameraScanner(
+    onImageReady: (ByteArray) -> Unit,
+    onOpenGallery: () -> Unit,
+    onCaptureFailed: () -> Unit,
+    onBack: () -> Unit
+) {
     val camera = rememberCameraController()
-    val openGallery = rememberGalleryPicker(onImageReady)
+    val cameraState by camera.state.collectAsState()
 
-    var activeMode by remember { mutableStateOf(ScanMode.REALTIME) }
-    var holdProgress by remember { mutableFloatStateOf(0f) }
-    var isHolding by remember { mutableStateOf(false) }
-    var isProcessing by remember { mutableStateOf(false) }
-    var showGallerySheet by remember { mutableStateOf(false) }
+    if (cameraState.isUnavailable) {
+        CameraNotice(
+            icon = Icons.Outlined.NoPhotography,
+            title = "Kamera tidak tersedia",
+            message = "Kamera sedang dipakai aplikasi lain atau tidak bisa dibuka. Anda tetap bisa memakai foto dari galeri.",
+            primaryLabel = "Pilih dari Galeri",
+            onPrimary = onOpenGallery,
+            secondaryLabel = "Kembali",
+            onSecondary = onBack,
+            onClose = onBack
+        )
+        return
+    }
 
-    fun capture(onDone: () -> Unit = {}) {
-        isProcessing = true
-        scope.captureAndProcess(camera, onImageReady) {
-            isProcessing = false
-            onDone()
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    var mode by rememberSaveable { mutableStateOf(ScanMode.AUTO) }
+    var isScanning by remember { mutableStateOf(false) }
+    var isCapturing by remember { mutableStateOf(false) }
+    var focusPoint by remember { mutableStateOf<Offset?>(null) }
+    var focusTrigger by remember { mutableIntStateOf(0) }
+    val scanProgress = remember { Animatable(0f) }
+    val flashAlpha = remember { Animatable(0f) }
+
+    fun capture() {
+        if (isCapturing) return
+        isCapturing = true
+        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+        scope.launch {
+            launch {
+                flashAlpha.snapTo(0.8f)
+                flashAlpha.animateTo(0f, tween(durationMillis = 350))
+            }
+            val image = camera.capture()
+            isCapturing = false
+            if (image != null) onImageReady(image) else onCaptureFailed()
         }
     }
 
-    LaunchedEffect(isHolding) {
-        holdProgress = 0f
-        if (!isHolding) return@LaunchedEffect
-        val start = TimeSource.Monotonic.markNow()
-        while (holdProgress < 1f) {
-            holdProgress = (start.elapsedNow().inWholeMilliseconds.toFloat() / HOLD_DURATION_MS).coerceIn(0f, 1f)
-            delay(16)
-        }
-        capture { isHolding = false }
+    LaunchedEffect(isScanning) {
+        scanProgress.snapTo(0f)
+        if (!isScanning) return@LaunchedEffect
+        scanProgress.animateTo(1f, tween(durationMillis = AUTO_SCAN_DURATION_MS, easing = LinearEasing))
+        capture()
+        isScanning = false
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(ScreenBackground)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .imePadding()
-    ) {
+    LifecycleResumeEffect(Unit) {
+        onPauseOrDispose { isScanning = false }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        CameraPreview(controller = camera, modifier = Modifier.fillMaxSize())
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .cameraGestures(camera) { point ->
+                    focusPoint = point
+                    focusTrigger++
+                }
+        )
+
+        focusPoint?.let { FocusIndicator(point = it, trigger = focusTrigger) }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(160.dp)
+                .verticalScrim(top = true)
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(340.dp)
+                .verticalScrim(top = false)
+        )
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = flashAlpha.value }
+                .background(CameraColors.Content)
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .statusBarsPadding()
+                .navigationBarsPadding()
         ) {
-            ScannerTopBar(activeMode = activeMode, onBack = onBack)
-
-            Spacer(modifier = Modifier.height(10.dp))
+            ScannerTopBar(
+                cameraState = cameraState,
+                onClose = onBack,
+                onToggleTorch = { camera.setTorch(!cameraState.isTorchOn) }
+            )
 
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(Slate800),
+                    .padding(horizontal = Spacing.sectionLarge, vertical = Spacing.componentLarge),
                 contentAlignment = Alignment.Center
             ) {
-                CameraPreview(controller = camera, modifier = Modifier.fillMaxSize())
-                ViewfinderBracketsOverlay()
-                HoldReticle(holdProgress = holdProgress, isHolding = isHolding, activeMode = activeMode)
-                DetectionCard(activeMode = activeMode)
-                if (isProcessing) ProcessingOverlay()
+                ViewfinderFrame(
+                    isScanning = isScanning,
+                    secondsLeft = ceil((1f - scanProgress.value) * AUTO_SCAN_SECONDS).toInt().coerceAtLeast(1),
+                    modifier = Modifier.aspectRatio(1f)
+                )
+                if (!cameraState.isReady) {
+                    CircularProgressIndicator(color = CameraColors.Accent, modifier = Modifier.size(32.dp))
+                }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
-
-            ModeSwitcher(
-                activeMode = activeMode,
-                onModeSelected = { mode ->
-                    activeMode = mode
-                    if (mode == ScanMode.GALLERY) showGallerySheet = true
-                }
-            )
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = {
-                        activeMode = ScanMode.GALLERY
-                        showGallerySheet = true
-                    },
-                    modifier = Modifier
-                        .size(46.dp)
-                        .background(Slate800, RoundedCornerShape(14.dp))
-                        .border(1.dp, Slate700, RoundedCornerShape(14.dp))
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.PhotoLibrary,
-                        contentDescription = "Upload Galeri",
-                        tint = Color(0xFFF8FAFC)
-                    )
-                }
-
-                ShutterButton(
-                    label = when (activeMode) {
-                        ScanMode.REALTIME -> if (isHolding) "CANCEL" else "HOLD"
-                        ScanMode.CAMERA -> "FOTO"
-                        ScanMode.GALLERY -> "PILIH"
-                    },
-                    onClick = {
-                        when (activeMode) {
-                            ScanMode.REALTIME -> isHolding = !isHolding
-                            ScanMode.CAMERA -> capture()
-                            ScanMode.GALLERY -> openGallery()
+            ScannerControls(
+                cameraState = cameraState,
+                mode = mode,
+                isScanning = isScanning,
+                isCapturing = isCapturing,
+                scanProgress = scanProgress.value,
+                onModeChange = { mode = it },
+                onZoomSelect = camera::setZoomRatio,
+                onTurnOnTorch = { camera.setTorch(true) },
+                onOpenGallery = onOpenGallery,
+                onShutter = {
+                    when {
+                        mode == ScanMode.MANUAL -> capture()
+                        isScanning -> isScanning = false
+                        else -> {
+                            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                            isScanning = true
                         }
                     }
-                )
-
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Slate800)
-                        .border(1.dp, Slate700, RoundedCornerShape(14.dp))
-                        .clickable { isHolding = true },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "OTOMATIS",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = PrimaryDark,
-                        fontSize = 10.sp
-                    )
                 }
-            }
-        }
-
-        if (showGallerySheet) {
-            ModalBottomSheet(
-                onDismissRequest = { showGallerySheet = false },
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                containerColor = MaterialTheme.colorScheme.surface,
-                scrimColor = Color.Black.copy(alpha = 0.6f)
-            ) {
-                GallerySheetContent(
-                    onClose = { showGallerySheet = false },
-                    onOpenGallery = {
-                        showGallerySheet = false
-                        openGallery()
-                    }
-                )
-            }
+            )
         }
     }
 }
 
 @Composable
-private fun ScannerTopBar(activeMode: ScanMode, onBack: () -> Unit) {
+private fun ScannerTopBar(
+    cameraState: CameraState,
+    onClose: () -> Unit,
+    onToggleTorch: () -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(44.dp),
+            .padding(horizontal = Spacing.componentLarge, vertical = Spacing.componentSmall),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconButton(
-            onClick = onBack,
-            modifier = Modifier
-                .size(38.dp)
-                .background(Color.White.copy(alpha = 0.1f), CircleShape)
-        ) {
-            Icon(imageVector = Icons.Default.Close, contentDescription = "Tutup", tint = Color.White)
-        }
+        GlassIconButton(icon = Icons.Filled.Close, contentDescription = "Tutup kamera", onClick = onClose)
 
-        Surface(
-            shape = CircleShape,
-            color = Color(0xFF0D9488).copy(alpha = 0.2f),
-            border = BorderStroke(1.dp, PrimaryDark.copy(alpha = 0.4f))
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF10B981))
-                )
-                Text(
-                    text = when (activeMode) {
-                        ScanMode.REALTIME -> "Deteksi Langsung • Tahan Kamera"
-                        ScanMode.CAMERA -> "Mode Ambil Foto"
-                        ScanMode.GALLERY -> "Unggah dari Galeri"
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = PrimaryDark
-                )
-            }
-        }
+        Text(
+            text = "Pindai Makanan",
+            style = MaterialTheme.typography.titleMedium,
+            color = CameraColors.Content
+        )
 
-        Spacer(modifier = Modifier.width(38.dp))
-    }
-}
-
-@Composable
-private fun HoldReticle(holdProgress: Float, isHolding: Boolean, activeMode: ScanMode) {
-    Box(modifier = Modifier.size(168.dp), contentAlignment = Alignment.Center) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCircle(
-                color = Color.White.copy(alpha = 0.15f),
-                radius = size.minDimension / 2 - 4.dp.toPx(),
-                style = Stroke(width = 4.dp.toPx())
+        if (cameraState.hasTorch) {
+            GlassIconButton(
+                icon = if (cameraState.isTorchOn) Icons.Filled.FlashOn else Icons.Filled.FlashOff,
+                contentDescription = if (cameraState.isTorchOn) "Matikan lampu" else "Nyalakan lampu",
+                onClick = onToggleTorch,
+                active = cameraState.isTorchOn
             )
-            if (holdProgress > 0f) {
-                drawArc(
-                    color = PrimaryDark,
-                    startAngle = -90f,
-                    sweepAngle = 360f * holdProgress,
-                    useCenter = false,
-                    style = Stroke(width = 4.5.dp.toPx(), cap = StrokeCap.Round)
-                )
-            }
-        }
-
-        Box(
-            modifier = Modifier
-                .size(136.dp)
-                .clip(CircleShape)
-                .background(Slate800.copy(alpha = 0.85f))
-                .border(1.5.dp, Color.White.copy(alpha = 0.1f), CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(
-                    imageVector = Icons.Default.CenterFocusWeak,
-                    contentDescription = null,
-                    tint = PrimaryDark,
-                    modifier = Modifier.size(40.dp)
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = when {
-                        isHolding -> "Menahan... ${(holdProgress * 100).toInt()}%"
-                        activeMode == ScanMode.REALTIME -> "Tahan Perangkat"
-                        else -> "Siap Memotret"
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = PrimaryDark,
-                    fontSize = 10.sp
-                )
-            }
+        } else {
+            Spacer(modifier = Modifier.size(48.dp))
         }
     }
 }
 
 @Composable
-private fun BoxScope.DetectionCard(activeMode: ScanMode) {
-    Surface(
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .padding(16.dp)
-            .fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = Color(0xFF0F172A).copy(alpha = 0.9f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp, 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = "Makanan Terdeteksi",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = PrimaryDark,
-                fontSize = 10.5.sp
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = if (activeMode == ScanMode.REALTIME) "Paket Makanan Siap Pindai" else "Posisikan Makanan di Bingkai",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = "Tahan perangkat 1,5 detik untuk hasil otomatis",
-                style = MaterialTheme.typography.bodySmall,
-                color = Slate400,
-                fontSize = 11.sp
-            )
-        }
-    }
-}
-
-@Composable
-private fun ProcessingOverlay() {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.6f)),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            CircularProgressIndicator(color = PrimaryDark)
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = "Menganalisis Nutrisi Makanan…",
-                style = MaterialTheme.typography.titleSmall,
-                color = Color.White
-            )
-        }
-    }
-}
-
-@Composable
-private fun ModeSwitcher(activeMode: ScanMode, onModeSelected: (ScanMode) -> Unit) {
-    Row(
+private fun ScannerControls(
+    cameraState: CameraState,
+    mode: ScanMode,
+    isScanning: Boolean,
+    isCapturing: Boolean,
+    scanProgress: Float,
+    onModeChange: (ScanMode) -> Unit,
+    onZoomSelect: (Float) -> Unit,
+    onTurnOnTorch: () -> Unit,
+    onOpenGallery: () -> Unit,
+    onShutter: () -> Unit
+) {
+    val isBusy = isScanning || isCapturing
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFF131926), shape = RoundedCornerShape(14.dp))
-            .border(1.dp, Slate800, RoundedCornerShape(14.dp))
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+            .padding(bottom = Spacing.sectionLarge),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        ModeTab("Langsung", activeMode == ScanMode.REALTIME) { onModeSelected(ScanMode.REALTIME) }
-        ModeTab("Foto", activeMode == ScanMode.CAMERA) { onModeSelected(ScanMode.CAMERA) }
-        ModeTab("Galeri", activeMode == ScanMode.GALLERY) { onModeSelected(ScanMode.GALLERY) }
+        AnimatedVisibility(visible = !isBusy, enter = fadeIn(), exit = fadeOut()) {
+            ZoomSelector(
+                zoomRatio = cameraState.zoomRatio,
+                maxZoomRatio = cameraState.maxZoomRatio,
+                onSelect = onZoomSelect,
+                modifier = Modifier.padding(bottom = Spacing.componentLarge)
+            )
+        }
+
+        ScannerHint(
+            cameraState = cameraState,
+            mode = mode,
+            isScanning = isScanning,
+            onTurnOnTorch = onTurnOnTorch
+        )
+
+        Spacer(modifier = Modifier.height(Spacing.sectionMedium))
+
+        ModeSwitch(selected = mode, onSelect = onModeChange, enabled = !isBusy)
+
+        Spacer(modifier = Modifier.height(Spacing.sectionLarge))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.sectionLarge + Spacing.componentSmall),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            GlassIconButton(
+                icon = Icons.Outlined.PhotoLibrary,
+                contentDescription = "Pilih dari galeri",
+                onClick = onOpenGallery,
+                size = 56.dp,
+                enabled = !isBusy
+            )
+            ShutterButton(
+                mode = mode,
+                isScanning = isScanning,
+                isCapturing = isCapturing,
+                progress = scanProgress,
+                enabled = cameraState.isReady && !isCapturing,
+                onClick = onShutter
+            )
+            Spacer(modifier = Modifier.size(56.dp))
+        }
     }
 }
 
 @Composable
-private fun RowScope.ModeTab(label: String, selected: Boolean, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .weight(1f)
-            .height(34.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) Primary else Color.Transparent)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = if (selected) Color.White else Slate400
+private fun ScannerHint(
+    cameraState: CameraState,
+    mode: ScanMode,
+    isScanning: Boolean,
+    onTurnOnTorch: () -> Unit
+) {
+    var tipIndex by remember { mutableIntStateOf(0) }
+    LaunchedEffect(isScanning) {
+        while (!isScanning) {
+            delay(TIP_ROTATION_MS)
+            tipIndex = (tipIndex + 1) % ScanTips.size
+        }
+    }
+
+    val needsLight = cameraState.isLowLight && !cameraState.isTorchOn
+    when {
+        isScanning -> HintChip(
+            text = "Tahan ponsel tetap stabil…",
+            tone = HintTone.ACTIVE,
+            icon = Icons.Outlined.CenterFocusStrong
+        )
+        needsLight && cameraState.hasTorch -> HintChip(
+            text = "Cahaya kurang, ketuk untuk menyalakan lampu",
+            tone = HintTone.WARNING,
+            icon = Icons.Outlined.WbSunny,
+            onClick = onTurnOnTorch
+        )
+        needsLight -> HintChip(
+            text = "Cahaya kurang, pindah ke tempat lebih terang",
+            tone = HintTone.WARNING,
+            icon = Icons.Outlined.WbSunny
+        )
+        else -> HintChip(
+            text = if (mode == ScanMode.AUTO && tipIndex == 0) {
+                "Ketuk tombol, kamera memotret otomatis dalam $AUTO_SCAN_SECONDS detik"
+            } else {
+                ScanTips[tipIndex]
+            },
+            tone = HintTone.TIP
         )
     }
 }
 
-@Composable
-private fun ShutterButton(label: String, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(66.dp)
-            .clip(CircleShape)
-            .border(3.dp, PrimaryDark, CircleShape)
-            .padding(4.dp)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(CircleShape)
-                .background(Primary),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                fontSize = 10.sp
-            )
-        }
-    }
-}
-
-@Composable
-private fun GallerySheetContent(onClose: () -> Unit, onOpenGallery: () -> Unit) {
-    Column(modifier = Modifier.padding(20.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(
-                    text = "Pilih Foto dari Galeri",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "Foto dari galeri perangkat",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            IconButton(onClick = onClose) {
-                Icon(Icons.Default.Close, contentDescription = "Tutup")
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onOpenGallery),
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
-        ) {
-            Row(
-                modifier = Modifier.padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.PhotoLibrary,
-                    contentDescription = null,
-                    tint = Primary,
-                    modifier = Modifier.size(32.dp)
-                )
-                Column {
-                    Text(
-                        text = "Buka Galeri",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Pilih foto makanan dari galeri perangkat",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(28.dp))
-    }
-}
-
-@Composable
-private fun ViewfinderBracketsOverlay() {
-    Box(modifier = Modifier.fillMaxSize()) {
-        Bracket(Alignment.TopStart, RoundedCornerShape(topStart = 6.dp))
-        Bracket(Alignment.TopEnd, RoundedCornerShape(topEnd = 6.dp))
-        Bracket(Alignment.BottomStart, RoundedCornerShape(bottomStart = 6.dp))
-        Bracket(Alignment.BottomEnd, RoundedCornerShape(bottomEnd = 6.dp))
-    }
-}
-
-@Composable
-private fun BoxScope.Bracket(alignment: Alignment, shape: RoundedCornerShape) {
-    Box(
-        modifier = Modifier
-            .padding(20.dp)
-            .size(26.dp)
-            .align(alignment)
-            .border(width = 3.dp, color = PrimaryDark, shape = shape)
-    )
-}
-
-private fun CoroutineScope.captureAndProcess(
+private fun Modifier.cameraGestures(
     camera: CameraController,
-    onImageReady: (ByteArray) -> Unit,
-    onComplete: () -> Unit
-) {
-    launch {
-        camera.capture()?.let(onImageReady)
-        onComplete()
+    onFocus: (Offset) -> Unit
+): Modifier = this
+    .pointerInput(camera) {
+        detectTapGestures { offset ->
+            camera.focusAt(offset.x / size.width, offset.y / size.height)
+            onFocus(offset)
+        }
     }
-}
+    .pointerInput(camera) {
+        detectTransformGestures { _, _, zoomChange, _ ->
+            if (zoomChange != 1f) camera.setZoomRatio(camera.state.value.zoomRatio * zoomChange)
+        }
+    }

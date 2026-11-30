@@ -22,28 +22,31 @@ private const val IMAGE_TYPE = "public.image"
 
 private class PickerDelegate(
     private val scope: CoroutineScope,
-    private val onImagePicked: () -> ((ByteArray) -> Unit)
+    private val onImagePicked: () -> ((ByteArray) -> Unit),
+    private val onFailure: () -> (() -> Unit)
 ) : NSObject(), PHPickerViewControllerDelegateProtocol {
 
     override fun picker(picker: PHPickerViewController, didFinishPicking: List<*>) {
         picker.dismissViewControllerAnimated(true, completion = null)
         val provider = (didFinishPicking.firstOrNull() as? PHPickerResult)?.itemProvider ?: return
         provider.loadDataRepresentationForTypeIdentifier(IMAGE_TYPE) { data, _ ->
-            data ?: return@loadDataRepresentationForTypeIdentifier
             scope.launch {
-                val jpeg = withContext(Dispatchers.Default) { UIImage(data = data).toUploadJpeg() }
-                jpeg?.let(onImagePicked())
+                val jpeg = data?.let { withContext(Dispatchers.Default) { UIImage(data = it).toUploadJpeg() } }
+                if (jpeg != null) onImagePicked()(jpeg) else onFailure()()
             }
         }
     }
 }
 
 @Composable
-actual fun rememberGalleryPicker(onImagePicked: (ByteArray) -> Unit): () -> Unit {
+actual fun rememberGalleryPicker(onImagePicked: (ByteArray) -> Unit, onFailure: () -> Unit): () -> Unit {
     val presenter: UIViewController = LocalUIViewController.current
     val scope = rememberCoroutineScope()
     val currentOnImagePicked = rememberUpdatedState(onImagePicked)
-    val delegate = remember { PickerDelegate(scope) { currentOnImagePicked.value } }
+    val currentOnFailure = rememberUpdatedState(onFailure)
+    val delegate = remember {
+        PickerDelegate(scope, { currentOnImagePicked.value }, { currentOnFailure.value })
+    }
 
     return remember(presenter, delegate) {
         {

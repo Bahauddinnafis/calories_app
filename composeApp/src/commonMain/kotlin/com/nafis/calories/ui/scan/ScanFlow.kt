@@ -1,6 +1,12 @@
 package com.nafis.calories.ui.scan
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -11,11 +17,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -23,17 +33,51 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nafis.calories.ui.components.PrimaryButton
 import com.nafis.calories.ui.components.SecondaryButton
+import com.nafis.calories.ui.platform.CameraPermissionState
+import com.nafis.calories.ui.platform.LightSystemBarIconsEffect
 import com.nafis.calories.ui.theme.Spacing
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
 
 @Composable
-fun ScanFlow(state: ScanUiState, viewModel: ScanViewModel) {
+fun ScanFlow(
+    state: ScanUiState,
+    viewModel: ScanViewModel,
+    cameraPermission: CameraPermissionState,
+    contentPadding: PaddingValues
+) {
+    if (state.isImmersive) LightSystemBarIconsEffect()
+    AnimatedContent(
+        targetState = state,
+        contentKey = { it::class },
+        transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(180)) }
+    ) { target ->
+        Box(modifier = if (target.isImmersive) Modifier.fillMaxSize() else Modifier.padding(contentPadding)) {
+            ScanFlowContent(state = target, viewModel = viewModel, cameraPermission = cameraPermission)
+        }
+    }
+}
+
+val ScanUiState.isImmersive: Boolean
+    get() = this is ScanUiState.Scanner || this is ScanUiState.Loading
+
+@Composable
+private fun ScanFlowContent(
+    state: ScanUiState,
+    viewModel: ScanViewModel,
+    cameraPermission: CameraPermissionState
+) {
     when (state) {
         ScanUiState.Home -> Unit
         ScanUiState.Scanner -> MultiModeScannerScreen(
+            permission = cameraPermission,
             onImageReady = viewModel::scanFood,
             onBack = viewModel::resetState
         )
-        ScanUiState.Loading -> LoadingContent()
+        is ScanUiState.Loading -> AnalyzingScreen(
+            capturedImage = state.capturedImage,
+            onCancel = viewModel::resetState
+        )
         is ScanUiState.Success -> ResultScreen(
             scanResult = state.scanResult,
             capturedImage = state.capturedImage,
@@ -72,6 +116,7 @@ fun ScanFlow(state: ScanUiState, viewModel: ScanViewModel) {
         is ScanUiState.Error -> ErrorContent(
             message = state.message,
             canRetry = state.canRetry,
+            retryAfterSeconds = state.retryAfterSeconds,
             onRetry = viewModel::retryScan,
             onBackHome = viewModel::resetState
         )
@@ -79,34 +124,20 @@ fun ScanFlow(state: ScanUiState, viewModel: ScanViewModel) {
 }
 
 @Composable
-private fun LoadingContent() {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = "Menghitung kalori…",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "Biasanya hanya butuh beberapa detik",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
 private fun ErrorContent(
     message: String,
     canRetry: Boolean,
+    retryAfterSeconds: Int?,
     onRetry: () -> Unit,
     onBackHome: () -> Unit
 ) {
+    var secondsUntilRetry by remember(retryAfterSeconds) { mutableIntStateOf(retryAfterSeconds ?: 0) }
+    LaunchedEffect(retryAfterSeconds) {
+        while (secondsUntilRetry > 0) {
+            delay(1.seconds)
+            secondsUntilRetry--
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -136,7 +167,12 @@ private fun ErrorContent(
         )
         Spacer(modifier = Modifier.height(32.dp))
         if (canRetry) {
-            PrimaryButton(text = "Coba Lagi", onClick = onRetry, icon = Icons.Filled.Refresh)
+            PrimaryButton(
+                text = if (secondsUntilRetry > 0) "Coba Lagi ($secondsUntilRetry)" else "Coba Lagi",
+                onClick = onRetry,
+                icon = Icons.Filled.Refresh,
+                enabled = secondsUntilRetry == 0
+            )
             Spacer(modifier = Modifier.height(12.dp))
             SecondaryButton(text = "Kembali ke Beranda", onClick = onBackHome)
         } else {

@@ -50,8 +50,16 @@ import com.nafis.calories.domain.model.formatKcalInt
 import com.nafis.calories.ui.components.PrimaryButton
 import com.nafis.calories.ui.components.SecondaryButton
 import com.nafis.calories.ui.components.rememberImageBitmap
+import com.nafis.calories.ui.theme.CarbColor
+import com.nafis.calories.ui.theme.FatColor
+import com.nafis.calories.ui.theme.HeroCardAccent
+import com.nafis.calories.ui.theme.HeroCardBackground
+import com.nafis.calories.ui.theme.HeroCardMuted
+import com.nafis.calories.ui.theme.HeroCardText
 import com.nafis.calories.ui.theme.Primary
+import com.nafis.calories.ui.theme.PrimaryDark
 import com.nafis.calories.ui.theme.ProteinBgColor
+import com.nafis.calories.ui.theme.ProteinColor
 import com.nafis.calories.ui.theme.Spacing
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -181,7 +189,7 @@ fun ResultScreen(
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A))
+            colors = CardDefaults.cardColors(containerColor = HeroCardBackground)
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Row(
@@ -200,7 +208,7 @@ fun ResultScreen(
                                 text = headerLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF5EEAD4)
+                                color = PrimaryDark
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                         }
@@ -208,7 +216,7 @@ fun ResultScreen(
                             text = scanResult.mealName,
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = HeroCardText
                         )
                     }
 
@@ -217,12 +225,12 @@ fun ResultScreen(
                             text = selectedConsumedKcal.toString(),
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFF5EEAD4)
+                            color = HeroCardAccent
                         )
                         Text(
                             text = "Yang Anda Makan",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFF94A3B8)
+                            color = HeroCardMuted
                         )
                     }
                 }
@@ -231,12 +239,12 @@ fun ResultScreen(
                 Text(
                     text = "Estimasi 1 $unitName",
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFF5EEAD4),
+                    color = PrimaryDark,
                     fontWeight = FontWeight.Medium
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
-                Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF1E293B)))
+                Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF22382A)))
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Row(
@@ -244,16 +252,16 @@ fun ResultScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column {
-                        Text("Karbohidrat", style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8))
-                        Text(carbText, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text("Karbohidrat", style = MaterialTheme.typography.labelSmall, color = HeroCardMuted)
+                        Text(carbText, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = CarbColor)
                     }
                     Column {
-                        Text("Protein", style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8))
-                        Text(protText, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFF5EEAD4))
+                        Text("Protein", style = MaterialTheme.typography.labelSmall, color = HeroCardMuted)
+                        Text(protText, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = ProteinColor)
                     }
                     Column {
-                        Text("Lemak", style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8))
-                        Text(fatText, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text("Lemak", style = MaterialTheme.typography.labelSmall, color = HeroCardMuted)
+                        Text(fatText, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = FatColor)
                     }
                 }
 
@@ -262,7 +270,7 @@ fun ResultScreen(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
-                    color = Color(0xFF1E293B)
+                    color = Color(0xFF1B3224)
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(
@@ -273,13 +281,13 @@ fun ResultScreen(
                                 Text(
                                     text = "Per 1 $unitName",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFF94A3B8)
+                                    color = HeroCardMuted
                                 )
                                 Text(
                                     text = "~$onePieceKcal kkal",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF5EEAD4)
+                                    color = PrimaryDark
                                 )
                             }
                             Column(
@@ -289,25 +297,25 @@ fun ResultScreen(
                                 Text(
                                     text = "Total Seluruh Foto",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFF94A3B8)
+                                    color = HeroCardMuted
                                 )
                                 Text(
                                     text = "$totalPhotoKcal kkal",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White
+                                    color = HeroCardAccent
                                 )
                             }
                         }
 
                         Spacer(modifier = Modifier.height(10.dp))
-                        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF334155)))
+                        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF2A4A36)))
                         Spacer(modifier = Modifier.height(10.dp))
 
                         Text(
                             text = "AI mendeteksi total $totalPhotoKcal kkal untuk seluruh makanan di foto ini. Pilih jumlah yang Anda makan di bawah agar catatan harian tetap akurat.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF94A3B8),
+                            color = HeroCardMuted,
                             lineHeight = 16.sp
                         )
                     }
@@ -549,7 +557,7 @@ private fun PortionChip(
     Surface(
         modifier = modifier.clickable { onClick() },
         shape = RoundedCornerShape(12.dp),
-        color = if (isSelected) ProteinBgColor else MaterialTheme.colorScheme.surface,
+        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             1.5.dp,
             if (isSelected) Primary else MaterialTheme.colorScheme.outline
@@ -557,7 +565,7 @@ private fun PortionChip(
         shadowElevation = 1.dp
     ) {
         Box(
-            modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
+            modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -565,7 +573,8 @@ private fun PortionChip(
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                 color = if (isSelected) Primary else MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
             )
         }

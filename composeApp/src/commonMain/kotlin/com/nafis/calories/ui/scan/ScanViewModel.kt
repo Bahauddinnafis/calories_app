@@ -8,13 +8,16 @@ import com.nafis.calories.domain.model.MealType
 import com.nafis.calories.domain.model.ScanCorrection
 import com.nafis.calories.domain.model.ScanCorrectionRules
 import com.nafis.calories.domain.model.ScanError
+import com.nafis.calories.domain.model.ScanRequestException
 import com.nafis.calories.domain.model.ScanResult
 import com.nafis.calories.domain.model.ScanStatus
 import com.nafis.calories.domain.repository.FoodAnalysisRepository
 import com.nafis.calories.domain.repository.ScanHistoryRepository
 import com.nafis.calories.domain.usecase.GetScanDailyContextUseCase
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,6 +25,7 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
+import kotlin.time.TimeSource
 
 class ScanViewModel(
     private val foodAnalysis: FoodAnalysisRepository,
@@ -39,6 +43,7 @@ class ScanViewModel(
     private val pendingSaves = mutableMapOf<String, Job>()
     private var portionUpdateJob: Job? = null
     private var estimateJob: Job? = null
+    private var scanJob: Job? = null
 
     fun openScanner() {
         _uiState.value = ScanUiState.Scanner
@@ -154,8 +159,9 @@ class ScanViewModel(
 
     fun scanFood(jpegImage: ByteArray) {
         lastScanImage = jpegImage
-        _uiState.value = ScanUiState.Loading
-        viewModelScope.launch { performScan(jpegImage) }
+        scanJob?.cancel()
+        _uiState.value = ScanUiState.Loading(jpegImage)
+        scanJob = viewModelScope.launch { performScan(jpegImage) }
     }
 
     fun retryScan() {
@@ -163,19 +169,31 @@ class ScanViewModel(
     }
 
     fun resetState() {
+        scanJob?.cancel()
+        scanJob = null
         lastScanImage = null
         _uiState.value = ScanUiState.Home
     }
 
     private suspend fun performScan(image: ByteArray) {
-        val scanResult = foodAnalysis.scan(image, getDailyContext()).getOrElse { error ->
-            log.w(error) { "Scan failed" }
+        val overallStart = TimeSource.Monotonic.markNow()
+        val outcome = foodAnalysis.scan(image, getDailyContext())
+        currentCoroutineContext().ensureActive()
+        val scanResult = outcome.getOrElse { error ->
+            log.w(error) { "[SCAN_BENCHMARK] Scan failed after ${overallStart.elapsedNow().inWholeMilliseconds}ms: ${error.message}" }
+            val requestError = error as? ScanRequestException
             _uiState.value = ScanUiState.Error(
                 message = error.message ?: "Analisis belum berhasil. Periksa koneksi internet Anda, lalu coba lagi.",
-                canRetry = true
+                canRetry = requestError?.retryable ?: true,
+                retryAfterSeconds = requestError?.retryAfterSeconds
             )
             return
         }.let { it.copy(consumedWeightG = it.defaultConsumedWeightG, mealType = MealType.fromHour(currentHour())) }
+
+        val elapsed = overallStart.elapsedNow().inWholeMilliseconds
+        log.i {
+            "[SCAN_BENCHMARK] Overall scan pipeline completed in ${elapsed}ms | ScanId: ${scanResult.scanId} | Meal: ${scanResult.mealName} | Status: ${scanResult.status} | Confidence: ${(scanResult.overallConfidence * 100).toInt()}%"
+        }
 
         if (scanResult.status == ScanStatus.NUTRITION_UNAVAILABLE) {
             _uiState.value = ScanUiState.NutritionUnavailable(
@@ -237,7 +255,7 @@ class ScanViewModel(
 sealed interface ScanUiState {
     data object Home : ScanUiState
     data object Scanner : ScanUiState
-    data object Loading : ScanUiState
+    data class Loading(val capturedImage: ByteArray) : ScanUiState
 
     data class Success(
         val scanResult: ScanResult,
@@ -260,7 +278,8 @@ sealed interface ScanUiState {
 
     data class Error(
         val message: String,
-        val canRetry: Boolean = false
+        val canRetry: Boolean = false,
+        val retryAfterSeconds: Int? = null
     ) : ScanUiState
 
     data class Editing(

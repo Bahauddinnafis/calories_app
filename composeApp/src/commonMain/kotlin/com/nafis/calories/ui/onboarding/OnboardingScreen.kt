@@ -85,6 +85,9 @@ import com.nafis.calories.ui.theme.DangerBgColor
 import com.nafis.calories.ui.theme.DangerColor
 import com.nafis.calories.ui.theme.FatBgColor
 import com.nafis.calories.ui.theme.FatColor
+import com.nafis.calories.ui.theme.HeroCardAccent
+import com.nafis.calories.ui.theme.HeroCardBackground
+import com.nafis.calories.ui.theme.HeroCardMuted
 import com.nafis.calories.ui.theme.Primary
 import com.nafis.calories.ui.theme.ProteinBgColor
 import com.nafis.calories.ui.theme.ProteinColor
@@ -735,7 +738,7 @@ private fun Step4Dietary(
                             val selected = selectedDietary.contains(pref)
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (selected) ProteinBgColor else MaterialTheme.colorScheme.surfaceVariant,
+                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                                 border = androidx.compose.foundation.BorderStroke(
                                     1.5.dp,
                                     if (selected) Primary else MaterialTheme.colorScheme.outline
@@ -1012,14 +1015,14 @@ private fun Step6Summary(
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A))
+            colors = CardDefaults.cardColors(containerColor = HeroCardBackground)
         ) {
             Column(modifier = Modifier.padding(24.dp)) {
                 Text(
                     text = "Anggaran Kalori Harian",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Medium,
-                    color = Color(0xFF94A3B8)
+                    color = HeroCardMuted
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -1027,7 +1030,7 @@ private fun Step6Summary(
                         text = targets.energyKcal.toInt().toString(),
                         style = MaterialTheme.typography.displayMedium,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFF5EEAD4)
+                        color = HeroCardAccent
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
@@ -1042,7 +1045,7 @@ private fun Step6Summary(
                 Text(
                     text = "TDEE ${targets.tdeeKcal.toInt()} kkal • Defisit ${targets.deficitOrSurplusKcal.toInt().let { if (it < 0) -it else it }} kkal/hari",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF94A3B8)
+                    color = HeroCardMuted
                 )
             }
         }
@@ -1216,7 +1219,7 @@ private fun ChoiceTile(
             .padding(bottom = 12.dp)
             .clickable { onClick() },
         shape = RoundedCornerShape(18.dp),
-        color = if (isSelected) ProteinBgColor else MaterialTheme.colorScheme.surface,
+        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(
             1.5.dp,
             if (isSelected) Primary else Color.Transparent

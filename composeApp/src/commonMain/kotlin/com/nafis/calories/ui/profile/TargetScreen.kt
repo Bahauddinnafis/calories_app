@@ -40,6 +40,9 @@ import com.nafis.calories.ui.theme.CarbBgColor
 import com.nafis.calories.ui.theme.CarbColor
 import com.nafis.calories.ui.theme.FatBgColor
 import com.nafis.calories.ui.theme.FatColor
+import com.nafis.calories.ui.theme.HeroCardAccent
+import com.nafis.calories.ui.theme.HeroCardBackground
+import com.nafis.calories.ui.theme.HeroCardMuted
 import com.nafis.calories.ui.theme.Primary
 import com.nafis.calories.ui.theme.ProteinBgColor
 import com.nafis.calories.ui.theme.ProteinColor
@@ -92,7 +95,7 @@ fun TargetScreen(
             Surface(
                 modifier = Modifier.clickable { onEditProfiling() },
                 shape = RoundedCornerShape(10.dp),
-                color = ProteinBgColor,
+                color = MaterialTheme.colorScheme.primaryContainer,
                 border = BorderStroke(1.dp, Primary)
             ) {
                 Text(
@@ -100,6 +103,8 @@ fun TargetScreen(
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = Primary,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                 )
             }
@@ -110,14 +115,14 @@ fun TargetScreen(
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A))
+            colors = CardDefaults.cardColors(containerColor = HeroCardBackground)
         ) {
             Column(modifier = Modifier.padding(24.dp)) {
                 Text(
                     text = "Anggaran Kalori Harian",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Medium,
-                    color = Color(0xFF94A3B8)
+                    color = HeroCardMuted
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -125,7 +130,7 @@ fun TargetScreen(
                         text = dailyTargets.energyKcal.roundToInt().toString(),
                         style = MaterialTheme.typography.displayMedium,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFF5EEAD4)
+                        color = HeroCardAccent
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
@@ -140,7 +145,7 @@ fun TargetScreen(
                 Text(
                     text = "TDEE ${dailyTargets.tdeeKcal.toInt()} kkal • Fokus: $goalText",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF94A3B8)
+                    color = HeroCardMuted
                 )
             }
         }

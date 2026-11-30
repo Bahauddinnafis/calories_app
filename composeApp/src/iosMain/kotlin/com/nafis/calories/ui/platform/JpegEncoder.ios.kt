@@ -15,10 +15,9 @@ import platform.posix.memcpy
 import kotlin.math.max
 import kotlin.math.min
 
-private const val MAX_DIMENSION = 1536.0
+private const val MAX_DIMENSION = 1024.0
 private const val QUALITY = 0.85
 
-/** Same upload format as Android: longest side at most 1536 px, JPEG quality 85, orientation applied. */
 @OptIn(ExperimentalForeignApi::class)
 internal fun UIImage.toUploadJpeg(): ByteArray? {
     val (width, height) = size.useContents { width * scale to height * scale }

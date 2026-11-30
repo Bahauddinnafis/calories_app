@@ -37,8 +37,8 @@ import com.nafis.calories.domain.model.Sex
 import com.nafis.calories.domain.model.WeightGoal
 import com.nafis.calories.ui.components.SecondaryButton
 import com.nafis.calories.ui.theme.Primary
-import com.nafis.calories.ui.theme.ProteinBgColor
 import com.nafis.calories.ui.theme.Spacing
+import androidx.compose.ui.text.style.TextOverflow
 import kotlin.math.roundToInt
 
 @Composable
@@ -88,7 +88,7 @@ fun ProfileScreen(
             Surface(
                 modifier = Modifier.clickable { onEditProfiling() },
                 shape = RoundedCornerShape(10.dp),
-                color = ProteinBgColor,
+                color = MaterialTheme.colorScheme.primaryContainer,
                 border = BorderStroke(1.dp, Primary)
             ) {
                 Text(
@@ -96,6 +96,8 @@ fun ProfileScreen(
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = Primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                 )
             }

@@ -22,7 +22,7 @@ import com.nafis.calories.ui.history.HistoryViewModel
 import com.nafis.calories.ui.navigation.AppTab
 import com.nafis.calories.ui.navigation.CaloriesBottomBar
 import com.nafis.calories.ui.onboarding.OnboardingScreen
-import com.nafis.calories.ui.permission.CameraPermissionScreen
+import com.nafis.calories.ui.platform.CameraPermissionState
 import com.nafis.calories.ui.platform.rememberCameraPermissionState
 import com.nafis.calories.ui.profile.ProfileScreen
 import com.nafis.calories.ui.profile.ProfileViewModel
@@ -55,12 +55,9 @@ fun CaloriesAppScreen() {
                         forceOnboarding = false
                     }
                 )
-                !cameraPermission.isGranted -> CameraPermissionScreen(
-                    permanentlyDenied = cameraPermission.isPermanentlyDenied,
-                    onRequest = cameraPermission::request
-                )
                 else -> MainApp(
                     profileViewModel = profileViewModel,
+                    cameraPermission = cameraPermission,
                     onStartOnboarding = { forceOnboarding = true }
                 )
             }
@@ -71,6 +68,7 @@ fun CaloriesAppScreen() {
 @Composable
 private fun MainApp(
     profileViewModel: ProfileViewModel,
+    cameraPermission: CameraPermissionState,
     onStartOnboarding: () -> Unit
 ) {
     val scanViewModel = koinViewModel<ScanViewModel>()
@@ -114,10 +112,15 @@ private fun MainApp(
             }
         }
     ) { paddingValues ->
-        Box(modifier = Modifier.padding(paddingValues)) {
-            if (scanState !is ScanUiState.Home) {
-                ScanFlow(state = scanState, viewModel = scanViewModel)
-            } else when (selectedTab) {
+        if (scanState !is ScanUiState.Home) {
+            ScanFlow(
+                state = scanState,
+                viewModel = scanViewModel,
+                cameraPermission = cameraPermission,
+                contentPadding = paddingValues
+            )
+        } else Box(modifier = Modifier.padding(paddingValues)) {
+            when (selectedTab) {
                 AppTab.Home -> HomeScreen(
                     viewModel = homeViewModel,
                     onEntryClick = scanViewModel::showHistoryDetail,
