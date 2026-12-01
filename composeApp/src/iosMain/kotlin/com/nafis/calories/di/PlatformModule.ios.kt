@@ -1,5 +1,7 @@
 package com.nafis.calories.di
 
+import com.nafis.calories.core.network.IosNetworkMonitor
+import com.nafis.calories.core.network.NetworkMonitor
 import com.nafis.calories.core.storage.KeychainSecureStorage
 import com.nafis.calories.core.storage.KeyValueStoreFactory
 import com.nafis.calories.core.storage.SecureStorage
@@ -18,4 +20,5 @@ internal actual val platformModule: Module = module {
     single<HttpClientEngine> { Darwin.create() }
     single { databaseBuilder() }
     single { ImageStore(baseDir = documentDirectory(), clock = get()) }
+    single<NetworkMonitor> { IosNetworkMonitor() }
 }

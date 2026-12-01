@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nafis.calories.domain.model.DailyTargetCalculator
 import com.nafis.calories.domain.model.MealEntry
+import com.nafis.calories.ui.components.AnalysisStateLabel
 import com.nafis.calories.ui.theme.DangerColor
 import com.nafis.calories.ui.theme.Primary
 import com.nafis.calories.ui.theme.PrimaryAccent
@@ -253,6 +254,7 @@ fun HistoryScreen(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                    AnalysisStateLabel(history.analysisState, modifier = Modifier.padding(top = 4.dp))
                                 }
 
                                 Text(

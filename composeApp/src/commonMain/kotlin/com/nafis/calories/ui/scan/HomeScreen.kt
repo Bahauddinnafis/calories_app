@@ -84,6 +84,7 @@ import com.nafis.calories.domain.model.MealEntry
 import com.nafis.calories.domain.model.MealRecommendation
 import com.nafis.calories.domain.model.PackagedProduct
 import com.nafis.calories.domain.model.formatKcalInt
+import com.nafis.calories.ui.components.AnalysisStateLabel
 import com.nafis.calories.ui.theme.CarbBgColor
 import com.nafis.calories.ui.theme.CarbColor
 import com.nafis.calories.ui.theme.FatColor
@@ -99,6 +100,7 @@ import kotlinx.coroutines.launch
 fun HomeScreen(
     viewModel: HomeViewModel,
     onEntryClick: (MealEntry, ByteArray?) -> Unit,
+    onReviewPendingScan: (Long) -> Unit,
     onOpenProfile: () -> Unit,
     onOpenHistory: () -> Unit
 ) {
@@ -395,6 +397,15 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
+            if (state.pendingScans.isNotEmpty()) {
+                PendingScansCard(
+                    pendingScans = state.pendingScans,
+                    onReview = onReviewPendingScan,
+                    onDiscard = viewModel::discardPendingScan
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -502,6 +513,7 @@ private fun IntakeRow(entry: MealEntry, onClick: () -> Unit) {
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            AnalysisStateLabel(entry.analysisState, modifier = Modifier.padding(top = 4.dp))
         }
         Text(
             text = "${entry.energyKcal.formatKcalInt()} kkal",

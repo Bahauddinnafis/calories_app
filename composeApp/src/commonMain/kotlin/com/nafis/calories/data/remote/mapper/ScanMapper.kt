@@ -80,22 +80,6 @@ object ScanMapper {
         )
     }
 
-    private fun NutritionDto.toDomain(): Nutrition {
-        return Nutrition(
-            energyKcal = this.energyKcal,
-            proteinG = this.proteinG,
-            fatG = this.fatG,
-            carbohydrateG = this.carbohydrateG,
-            sugarG = this.sugarG,
-            saturatedFatG = this.saturatedFatG,
-            cholesterolMg = this.cholesterolMg,
-            fiberG = this.fiberG,
-            sodiumMg = this.sodiumMg,
-            calciumMg = this.calciumMg,
-            ironMg = this.ironMg
-        )
-    }
-
     private fun NutritionTotalsDto.toDomain(): Nutrition {
         return Nutrition(
             energyKcal = this.energyKcal,

@@ -10,6 +10,7 @@
 		C4100A0129CC810C00F8E227 /* iOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4100A1129CC810C00F8E227 /* iOSApp.swift */; };
 		C4100A0229CC810C00F8E227 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4100A1229CC810C00F8E227 /* ContentView.swift */; };
 		C4100A0329CC810C00F8E227 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C4100A1329CC810C00F8E227 /* Assets.xcassets */; };
+		C4100A0429CC810C00F8E227 /* TFLiteFoodModelRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4100A1629CC810C00F8E227 /* TFLiteFoodModelRunner.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -19,6 +20,7 @@
 		C4100A1329CC810C00F8E227 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		C4100A1429CC810C00F8E227 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		C4100A1529CC810C00F8E227 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
+		C4100A1629CC810C00F8E227 /* TFLiteFoodModelRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TFLiteFoodModelRunner.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -55,6 +57,7 @@
 			children = (
 				C4100A1129CC810C00F8E227 /* iOSApp.swift */,
 				C4100A1229CC810C00F8E227 /* ContentView.swift */,
+				C4100A1629CC810C00F8E227 /* TFLiteFoodModelRunner.swift */,
 				C4100A1329CC810C00F8E227 /* Assets.xcassets */,
 				C4100A1429CC810C00F8E227 /* Info.plist */,
 			);
@@ -170,6 +173,7 @@
 			files = (
 				C4100A0229CC810C00F8E227 /* ContentView.swift in Sources */,
 				C4100A0129CC810C00F8E227 /* iOSApp.swift in Sources */,
+				C4100A0429CC810C00F8E227 /* TFLiteFoodModelRunner.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

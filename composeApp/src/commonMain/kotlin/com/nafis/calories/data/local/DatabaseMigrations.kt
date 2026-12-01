@@ -38,6 +38,15 @@ internal object DatabaseMigrations {
 
     private val MIGRATION_10_11 = migration(10, 11)
 
+    private val MIGRATION_11_12 = migration(11, 12,
+        "ALTER TABLE $TABLE ADD COLUMN analysisState TEXT NOT NULL DEFAULT 'server'",
+        "ALTER TABLE $TABLE ADD COLUMN analysisAttempts INTEGER NOT NULL DEFAULT 0",
+        "UPDATE $TABLE SET analysisState = 'offline_pending' WHERE scanId LIKE 'offline-%'",
+        "CREATE TABLE IF NOT EXISTS `pending_scans` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+            "`imagePath` TEXT NOT NULL, `capturedAt` INTEGER NOT NULL, `status` TEXT NOT NULL, " +
+            "`attempts` INTEGER NOT NULL, `resultJson` TEXT)"
+    )
+
     val all: Array<Migration> = arrayOf(
         MIGRATION_4_5,
         MIGRATION_5_6,
@@ -45,7 +54,8 @@ internal object DatabaseMigrations {
         MIGRATION_7_8,
         MIGRATION_8_9,
         MIGRATION_9_10,
-        MIGRATION_10_11
+        MIGRATION_10_11,
+        MIGRATION_11_12
     )
 
     private fun migration(from: Int, to: Int, vararg statements: String): Migration =

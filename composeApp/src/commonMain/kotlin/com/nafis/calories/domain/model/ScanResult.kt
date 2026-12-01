@@ -30,7 +30,8 @@ data class ScanResult(
     val consumedWeightG: Double? = null,
     val mealType: MealType? = null,
     val isUserCorrected: Boolean = false,
-    val suggestedAddOns: List<SuggestedAddOn> = emptyList()
+    val suggestedAddOns: List<SuggestedAddOn> = emptyList(),
+    val analysisState: AnalysisState = AnalysisState.SERVER
 ) {
     val defaultConsumedWeightG: Double
         get() {
@@ -95,6 +96,21 @@ enum class ScanStatus {
             val reported = fromApi(apiStatus) ?: derived
             return maxOf(reported, derived)
         }
+    }
+}
+
+@Serializable
+enum class AnalysisState(val key: String) {
+    SERVER("server"),
+    OFFLINE_PENDING("offline_pending"),
+    OFFLINE_FINAL("offline_final"),
+    REANALYZED("reanalyzed");
+
+    val isOffline: Boolean
+        get() = this == OFFLINE_PENDING || this == OFFLINE_FINAL
+
+    companion object {
+        fun fromKey(key: String?): AnalysisState = entries.firstOrNull { it.key == key } ?: SERVER
     }
 }
 

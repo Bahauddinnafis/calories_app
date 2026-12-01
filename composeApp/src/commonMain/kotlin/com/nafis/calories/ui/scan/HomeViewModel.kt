@@ -11,12 +11,14 @@ import com.nafis.calories.domain.model.MealRecommendation
 import com.nafis.calories.domain.model.MealRecommendations
 import com.nafis.calories.domain.model.MealType
 import com.nafis.calories.domain.model.PackagedProduct
+import com.nafis.calories.domain.model.PendingScan
 import com.nafis.calories.domain.model.RemainingBudget
 import com.nafis.calories.domain.model.UserProfile
 import com.nafis.calories.domain.model.formatKcalInt
 import com.nafis.calories.domain.repository.InsightRepository
 import com.nafis.calories.domain.repository.MealRecommendationRepository
 import com.nafis.calories.domain.repository.PackagedProductRepository
+import com.nafis.calories.domain.repository.PendingScanRepository
 import com.nafis.calories.domain.repository.ScanHistoryRepository
 import com.nafis.calories.domain.repository.UserProfileRepository
 import com.nafis.calories.domain.repository.WaterRepository
@@ -57,7 +59,8 @@ data class HomeUiState(
     val profile: UserProfile? = null,
     val waterGlasses: Int = 0,
     val insight: DailyInsight? = null,
-    val recommendations: RecommendationUiState = RecommendationUiState.Loading
+    val recommendations: RecommendationUiState = RecommendationUiState.Loading,
+    val pendingScans: List<PendingScan> = emptyList()
 ) {
     val targetKcal: Int get() = targets.energyKcal.formatKcalInt()
     val remainingKcal: Int get() = (targetKcal - today.energyKcal).coerceAtLeast(0)
@@ -80,6 +83,7 @@ class HomeViewModel(
     private val insightRepository: InsightRepository,
     private val recommendationRepository: MealRecommendationRepository,
     private val productRepository: PackagedProductRepository,
+    private val pendingScanRepository: PendingScanRepository,
     private val logMeal: LogMealUseCase,
     private val clock: Clock
 ) : ViewModel() {
@@ -94,11 +98,11 @@ class HomeViewModel(
     val uiState: StateFlow<HomeUiState> = combine(
         combine(entries, today) { all, summary -> all to summary },
         combine(profileRepository.profile, profileRepository.dailyTargets) { profile, targets -> profile to targets },
-        waterRepository.waterGlasses,
+        combine(waterRepository.waterGlasses, pendingScanRepository.observe()) { water, pending -> water to pending },
         insight,
         recommendations
-    ) { (all, summary), (profile, targets), water, insight, recommendations ->
-        HomeUiState(all, summary, targets, profile, water, insight, recommendations)
+    ) { (all, summary), (profile, targets), (water, pending), insight, recommendations ->
+        HomeUiState(all, summary, targets, profile, water, insight, recommendations, pending)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
     init {
@@ -140,6 +144,10 @@ class HomeViewModel(
     }
 
     suspend fun loadImage(entry: MealEntry): ByteArray? = history.loadImage(entry)
+
+    fun discardPendingScan(id: Long) {
+        viewModelScope.launch { pendingScanRepository.discard(id) }
+    }
 
     suspend fun searchProducts(query: String): Result<List<PackagedProduct>> = productRepository.search(query)
 

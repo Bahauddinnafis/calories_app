@@ -84,7 +84,7 @@ private fun ScanFlowContent(
             onScanAgain = viewModel::resetState,
             primaryActionText = if (state.fromHistory) "Tutup" else "Simpan ke Catatan",
             onPortionChanged = { viewModel.updateConsumedPortion(state.scanResult.scanId, it) },
-            onCorrect = viewModel::startCorrection
+            onCorrect = viewModel::startCorrection.takeUnless { state.scanResult.analysisState.isOffline }
         )
         is ScanUiState.Warning -> ResultScreen(
             scanResult = state.scanResult,
@@ -112,6 +112,19 @@ private fun ScanFlowContent(
             onCorrectionChanged = viewModel::previewCorrection,
             onSubmit = viewModel::submitCorrection,
             onCancel = viewModel::cancelCorrection
+        )
+        is ScanUiState.OfflineConfirmation -> OfflineConfirmationScreen(
+            capturedImage = state.capturedImage,
+            candidates = state.candidates,
+            onConfirm = viewModel::confirmOfflineCandidate,
+            onNoneMatch = viewModel::rejectOfflineCandidates
+        )
+        is ScanUiState.OfflineUnrecognized -> OfflineUnrecognizedScreen(
+            capturedImage = state.capturedImage,
+            supportedFoods = state.supportedFoods,
+            onAnalyzeLater = viewModel::analyzeWhenOnline,
+            onRetry = viewModel::retryScan,
+            onDiscard = viewModel::resetState
         )
         is ScanUiState.Error -> ErrorContent(
             message = state.message,

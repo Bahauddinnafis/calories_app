@@ -5,14 +5,18 @@ import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
 import com.nafis.calories.domain.model.MealEntry
 import com.nafis.calories.domain.model.MealType
+import com.nafis.calories.domain.model.OfflineCandidate
 import com.nafis.calories.domain.model.ScanCorrection
 import com.nafis.calories.domain.model.ScanCorrectionRules
 import com.nafis.calories.domain.model.ScanError
+import com.nafis.calories.domain.model.ScanOutcome
 import com.nafis.calories.domain.model.ScanRequestException
 import com.nafis.calories.domain.model.ScanResult
 import com.nafis.calories.domain.model.ScanStatus
 import com.nafis.calories.domain.repository.FoodAnalysisRepository
+import com.nafis.calories.domain.repository.PendingScanRepository
 import com.nafis.calories.domain.repository.ScanHistoryRepository
+import com.nafis.calories.domain.usecase.AnalyzeFoodUseCase
 import com.nafis.calories.domain.usecase.GetScanDailyContextUseCase
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -25,11 +29,15 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlin.time.TimeSource
+import kotlin.time.TimeSource.Monotonic.ValueTimeMark
 
 class ScanViewModel(
     private val foodAnalysis: FoodAnalysisRepository,
+    private val analyzeFood: AnalyzeFoodUseCase,
     private val history: ScanHistoryRepository,
+    private val pendingScans: PendingScanRepository,
     private val getDailyContext: GetScanDailyContextUseCase,
     private val clock: Clock
 ) : ViewModel() {
@@ -74,6 +82,7 @@ class ScanViewModel(
             is ScanUiState.NutritionUnavailable -> state.scanResult to state.capturedImage
             else -> return
         }
+        if (result.analysisState.isOffline) return
         _uiState.value = ScanUiState.Editing(original = result, capturedImage = image, returnTo = state)
     }
 
@@ -168,6 +177,33 @@ class ScanViewModel(
         lastScanImage?.let(::scanFood)
     }
 
+    fun confirmOfflineCandidate(candidate: OfflineCandidate) {
+        val state = _uiState.value as? ScanUiState.OfflineConfirmation ?: return
+        showScanResult(analyzeFood.resultFor(candidate), state.capturedImage)
+    }
+
+    fun rejectOfflineCandidates() {
+        val state = _uiState.value as? ScanUiState.OfflineConfirmation ?: return
+        _uiState.value = ScanUiState.OfflineUnrecognized(state.capturedImage, state.supportedFoods)
+    }
+
+    fun analyzeWhenOnline() {
+        val state = _uiState.value as? ScanUiState.OfflineUnrecognized ?: return
+        viewModelScope.launch {
+            pendingScans.enqueue(state.capturedImage, clock.now().toEpochMilliseconds())
+                .onFailure { log.e(it) { "Failed to queue photo for later analysis" } }
+        }
+        resetState()
+    }
+
+    fun reviewPendingScan(id: Long) {
+        viewModelScope.launch {
+            val review = pendingScans.takeForReview(id) ?: return@launch
+            lastScanImage = review.image
+            showScanResult(review.result, review.image)
+        }
+    }
+
     fun resetState() {
         scanJob?.cancel()
         scanJob = null
@@ -177,22 +213,40 @@ class ScanViewModel(
 
     private suspend fun performScan(image: ByteArray) {
         val overallStart = TimeSource.Monotonic.markNow()
-        val outcome = foodAnalysis.scan(image, getDailyContext())
+        val outcome = analyzeFood(image, getDailyContext())
         currentCoroutineContext().ensureActive()
-        val scanResult = outcome.getOrElse { error ->
-            log.w(error) { "[SCAN_BENCHMARK] Scan failed after ${overallStart.elapsedNow().inWholeMilliseconds}ms: ${error.message}" }
-            val requestError = error as? ScanRequestException
-            _uiState.value = ScanUiState.Error(
-                message = error.message ?: "Analisis belum berhasil. Periksa koneksi internet Anda, lalu coba lagi.",
-                canRetry = requestError?.retryable ?: true,
-                retryAfterSeconds = requestError?.retryAfterSeconds
-            )
-            return
-        }.let { it.copy(consumedWeightG = it.defaultConsumedWeightG, mealType = MealType.fromHour(currentHour())) }
+        when (outcome) {
+            is ScanOutcome.Analyzed -> {
+                log.i { "[SCAN_BENCHMARK] Overall scan pipeline completed in ${overallStart.elapsedNow().inWholeMilliseconds}ms" }
+                showScanResult(outcome.result, image)
+            }
+            is ScanOutcome.OfflineNeedsConfirmation ->
+                _uiState.value = ScanUiState.OfflineConfirmation(image, outcome.candidates, outcome.supportedFoods)
+            is ScanOutcome.OfflineUnrecognized ->
+                _uiState.value = ScanUiState.OfflineUnrecognized(image, outcome.supportedFoods)
+            ScanOutcome.OfflineUnavailable ->
+                _uiState.value = ScanUiState.OfflineUnrecognized(image, supportedFoods = emptyList())
+            is ScanOutcome.Failed -> showScanError(outcome.error, overallStart)
+        }
+    }
 
-        val elapsed = overallStart.elapsedNow().inWholeMilliseconds
+    private fun showScanError(error: Throwable, startedAt: ValueTimeMark) {
+        log.w(error) { "[SCAN_BENCHMARK] Scan failed after ${startedAt.elapsedNow().inWholeMilliseconds}ms: ${error.message}" }
+        val requestError = error as? ScanRequestException
+        _uiState.value = ScanUiState.Error(
+            message = error.message ?: "Analisis belum berhasil. Periksa koneksi internet Anda, lalu coba lagi.",
+            canRetry = requestError?.retryable ?: true,
+            retryAfterSeconds = requestError?.retryAfterSeconds
+        )
+    }
+
+    private fun showScanResult(analyzed: ScanResult, image: ByteArray) {
+        val scanResult = analyzed.copy(
+            consumedWeightG = analyzed.defaultConsumedWeightG,
+            mealType = MealType.fromHour(hourOf(analyzed.timestamp))
+        )
         log.i {
-            "[SCAN_BENCHMARK] Overall scan pipeline completed in ${elapsed}ms | ScanId: ${scanResult.scanId} | Meal: ${scanResult.mealName} | Status: ${scanResult.status} | Confidence: ${(scanResult.overallConfidence * 100).toInt()}%"
+            "[SCAN_RESULT] ScanId: ${scanResult.scanId} | State: ${scanResult.analysisState} | Meal: ${scanResult.mealName} | Status: ${scanResult.status} | Confidence: ${(scanResult.overallConfidence * 100).toInt()}%"
         }
 
         if (scanResult.status == ScanStatus.NUTRITION_UNAVAILABLE) {
@@ -244,7 +298,8 @@ class ScanViewModel(
         else -> "Makanannya sudah dikenali, tetapi data gizinya belum tersedia."
     }
 
-    private fun currentHour(): Int = clock.now().toLocalDateTime(TimeZone.currentSystemDefault()).hour
+    private fun hourOf(epochMillis: Long): Int =
+        Instant.fromEpochMilliseconds(epochMillis).toLocalDateTime(TimeZone.currentSystemDefault()).hour
 
     private companion object {
         const val PORTION_SAVE_DEBOUNCE_MS = 400L
@@ -274,6 +329,17 @@ sealed interface ScanUiState {
         val capturedImage: ByteArray?,
         val message: String,
         val canRetry: Boolean
+    ) : ScanUiState
+
+    data class OfflineConfirmation(
+        val capturedImage: ByteArray,
+        val candidates: List<OfflineCandidate>,
+        val supportedFoods: List<String>
+    ) : ScanUiState
+
+    data class OfflineUnrecognized(
+        val capturedImage: ByteArray,
+        val supportedFoods: List<String>
     ) : ScanUiState
 
     data class Error(

@@ -49,8 +49,23 @@ interface ScanHistoryDao {
     @Query("SELECT * FROM scan_history_v2 WHERE mealName LIKE '%' || :query || '%' ORDER BY timestamp DESC")
     fun searchHistories(query: String): Flow<List<ScanHistoryEntity>>
 
-    @Query("SELECT * FROM scan_history_v2 WHERE syncStatus = 'pending' ORDER BY timestamp ASC")
+    @Query(
+        "SELECT * FROM scan_history_v2 WHERE syncStatus = 'pending' AND analysisState != 'offline_pending' " +
+            "ORDER BY timestamp ASC"
+    )
     suspend fun getPendingSync(): List<ScanHistoryEntity>
+
+    @Query("SELECT * FROM scan_history_v2 WHERE analysisState = :state ORDER BY timestamp ASC")
+    suspend fun getByAnalysisState(state: String): List<ScanHistoryEntity>
+
+    @Query(
+        "UPDATE scan_history_v2 SET analysisState = :state, syncStatus = 'pending', updatedAt = :now " +
+            "WHERE id = :id"
+    )
+    suspend fun updateAnalysisState(id: Long, state: String, now: Long): Int
+
+    @Query("UPDATE scan_history_v2 SET analysisAttempts = analysisAttempts + 1 WHERE id = :id")
+    suspend fun incrementAnalysisAttempts(id: Long): Int
 
     @Query("SELECT remoteId FROM scan_history_v2 WHERE remoteId IS NOT NULL")
     suspend fun getAllRemoteIds(): List<String>

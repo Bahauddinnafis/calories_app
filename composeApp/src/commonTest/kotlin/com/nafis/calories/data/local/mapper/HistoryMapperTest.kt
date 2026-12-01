@@ -1,6 +1,7 @@
 package com.nafis.calories.data.local.mapper
 
 import com.nafis.calories.data.local.entity.ScanHistoryEntity
+import com.nafis.calories.domain.model.AnalysisState
 import com.nafis.calories.domain.model.MealSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -46,8 +47,24 @@ class HistoryMapperTest {
         assertEquals(MealSource.PRODUCT, entry.source)
     }
 
+    @Test
+    fun analysisStateSurvivesARoundTrip() {
+        val stored = HistoryMapper.toDomain(entity(analysisState = AnalysisState.OFFLINE_PENDING.key))
+        val written = HistoryMapper.toEntity(stored, imagePath = "", source = ScanHistoryEntity.SOURCE_SCAN, referenceId = null, updatedAt = 0L)
+
+        assertEquals(AnalysisState.OFFLINE_PENDING, stored.analysisState)
+        assertEquals(AnalysisState.OFFLINE_PENDING.key, written.analysisState)
+        assertEquals(AnalysisState.OFFLINE_PENDING, HistoryMapper.toEntry(written).analysisState)
+    }
+
+    @Test
+    fun rowsFromBeforeTheMigrationAreServerResults() {
+        assertEquals(AnalysisState.SERVER, HistoryMapper.toEntry(entity()).analysisState)
+    }
+
     private fun entity(
         scanId: String = "scan-1",
+        analysisState: String = AnalysisState.SERVER.key,
         ingredientsJson: String = "[]",
         consumedWeightG: Double? = null,
         logSource: String? = ScanHistoryEntity.SOURCE_SCAN
@@ -72,6 +89,7 @@ class HistoryMapperTest {
         imagePath = "",
         timestamp = 1_764_000_000_000,
         consumedWeightG = consumedWeightG,
-        logSource = logSource
+        logSource = logSource,
+        analysisState = analysisState
     )
 }

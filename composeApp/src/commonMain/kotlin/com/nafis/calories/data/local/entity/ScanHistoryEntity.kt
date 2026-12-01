@@ -3,6 +3,7 @@ package com.nafis.calories.data.local.entity
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.nafis.calories.domain.model.AnalysisState
 import kotlinx.serialization.Serializable
 
 @Entity(tableName = "scan_history_v2")
@@ -48,7 +49,11 @@ data class ScanHistoryEntity(
     val syncStatus: String = SYNC_PENDING,
     @ColumnInfo(defaultValue = "0")
     val updatedAt: Long = 0L,
-    val nutritionNote: String? = null
+    val nutritionNote: String? = null,
+    @ColumnInfo(defaultValue = "'server'")
+    val analysisState: String = AnalysisState.SERVER.key,
+    @ColumnInfo(defaultValue = "0")
+    val analysisAttempts: Int = 0
 ) {
     val resolvedLogSource: String
         get() = logSource ?: when {

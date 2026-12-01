@@ -23,6 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.CloudDone
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -45,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nafis.calories.domain.model.AnalysisState
 import com.nafis.calories.domain.model.ScanResult
 import com.nafis.calories.domain.model.formatKcalInt
 import com.nafis.calories.ui.components.PrimaryButton
@@ -115,8 +118,9 @@ fun ResultScreen(
 
     val displayImage = rememberImageBitmap(capturedImage)?.takeIf { it.width > 1 && it.height > 1 }
     val isManualEntry = MANUAL_ENTRY_PREFIXES.any { scanResult.scanId.startsWith(it) }
+    val isOffline = scanResult.analysisState.isOffline
     val personalNote = scanResult.personalNutritionNote?.trim()?.takeIf { it.isNotEmpty() }
-    val aiDisclaimer = scanResult.aiDisclaimerText?.trim()?.takeIf { it.isNotEmpty() && !isManualEntry }
+    val aiDisclaimer = scanResult.aiDisclaimerText?.trim()?.takeIf { it.isNotEmpty() && !isManualEntry && !isOffline }
 
     Column(
         modifier = Modifier
@@ -155,7 +159,11 @@ fun ResultScreen(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Text(
-                    text = if (isManualEntry) "Detail Catatan" else "Hasil Analisis Cloud AI",
+                    text = when {
+                        isManualEntry -> "Detail Catatan"
+                        isOffline -> "Hasil Analisis Offline"
+                        else -> "Hasil Analisis Cloud AI"
+                    },
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -167,6 +175,11 @@ fun ResultScreen(
         }
 
         Spacer(modifier = Modifier.height(16.dp))
+
+        if (scanResult.analysisState != AnalysisState.SERVER) {
+            AnalysisStateNotice(scanResult.analysisState)
+            Spacer(modifier = Modifier.height(16.dp))
+        }
 
         displayImage?.let { bitmap ->
             Card(
@@ -200,6 +213,7 @@ fun ResultScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         val headerLabel = when {
                             isManualEntry -> "Dicatat tanpa foto"
+                            isOffline && scanResult.isUserCorrected -> "Dipilih oleh Anda"
                             confidencePercent != null -> "Akurasi Deteksi $confidencePercent%"
                             else -> null
                         }
@@ -273,47 +287,19 @@ fun ResultScreen(
                     color = Color(0xFF1B3224)
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Per 1 $unitName",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = HeroCardMuted
-                                )
-                                Text(
-                                    text = "~$onePieceKcal kkal",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = PrimaryDark
-                                )
-                            }
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                horizontalAlignment = Alignment.End
-                            ) {
-                                Text(
-                                    text = "Total Seluruh Foto",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = HeroCardMuted
-                                )
-                                Text(
-                                    text = "$totalPhotoKcal kkal",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = HeroCardAccent
-                                )
-                            }
+                        if (!isOffline) {
+                            PhotoTotalsRow(unitName, onePieceKcal, totalPhotoKcal)
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF2A4A36)))
+                            Spacer(modifier = Modifier.height(10.dp))
                         }
 
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF2A4A36)))
-                        Spacer(modifier = Modifier.height(10.dp))
-
                         Text(
-                            text = "AI mendeteksi total $totalPhotoKcal kkal untuk seluruh makanan di foto ini. Pilih jumlah yang Anda makan di bawah agar catatan harian tetap akurat.",
+                            text = if (isOffline) {
+                                "Perkiraan untuk 1 ${unitName.lowercase()} standar (${baseFullWeight.roundToInt()} g) sebesar $onePieceKcal kkal. Pilih jumlah yang Anda makan di bawah agar catatan harian tetap akurat."
+                            } else {
+                                "AI mendeteksi total $totalPhotoKcal kkal untuk seluruh makanan di foto ini. Pilih jumlah yang Anda makan di bawah agar catatan harian tetap akurat."
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = HeroCardMuted,
                             lineHeight = 16.sp
@@ -342,6 +328,14 @@ fun ResultScreen(
             val isHalfPlate = abs(currentServingWeightG - (baseFullWeight * 0.5)) < 5.0
             val isFullPhoto = !isPortion1 && !isPortion2 && !isHalfPlate
 
+            if (isOffline) {
+                PortionChip(
+                    label = "½ $unitName\n(~${onePieceKcal / 2} kkal)",
+                    isSelected = isHalfPlate,
+                    onClick = { updatePortion(scanResult.defaultConsumedWeightG * 0.5) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
             PortionChip(
                 label = "1 $unitName\n(~$onePieceKcal kkal)",
                 isSelected = isPortion1,
@@ -354,18 +348,20 @@ fun ResultScreen(
                 onClick = { updatePortion(scanResult.defaultConsumedWeightG * 2) },
                 modifier = Modifier.weight(1f)
             )
-            PortionChip(
-                label = "½ Foto\n(~${totalPhotoKcal / 2} kkal)",
-                isSelected = isHalfPlate,
-                onClick = { updatePortion(baseFullWeight * 0.5) },
-                modifier = Modifier.weight(1f)
-            )
-            PortionChip(
-                label = "Semua Foto\n($totalPhotoKcal kkal)",
-                isSelected = isFullPhoto,
-                onClick = { updatePortion(baseFullWeight) },
-                modifier = Modifier.weight(1f)
-            )
+            if (!isOffline) {
+                PortionChip(
+                    label = "½ Foto\n(~${totalPhotoKcal / 2} kkal)",
+                    isSelected = isHalfPlate,
+                    onClick = { updatePortion(baseFullWeight * 0.5) },
+                    modifier = Modifier.weight(1f)
+                )
+                PortionChip(
+                    label = "Semua Foto\n($totalPhotoKcal kkal)",
+                    isSelected = isFullPhoto,
+                    onClick = { updatePortion(baseFullWeight) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(20.dp))
@@ -473,7 +469,11 @@ fun ResultScreen(
                     Spacer(modifier = Modifier.height(10.dp))
 
                     Text(
-                        text = "Data nilai gizi merujuk pada basis data pangan resmi (TKPI/USDA) jika tersedia, atau estimasi model AI untuk hidangan campuran.",
+                        text = if (isOffline) {
+                            "Nilai gizi diambil dari data pangan yang tersimpan di aplikasi untuk porsi standar, karena analisis dilakukan tanpa internet."
+                        } else {
+                            "Data nilai gizi merujuk pada basis data pangan resmi (TKPI/USDA) jika tersedia, atau estimasi model AI untuk hidangan campuran."
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 15.sp
@@ -544,6 +544,89 @@ fun ResultScreen(
         }
 
         Spacer(modifier = Modifier.height(104.dp))
+    }
+}
+
+@Composable
+private fun PhotoTotalsRow(unitName: String, onePieceKcal: Int, totalPhotoKcal: Int) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Per 1 $unitName",
+                style = MaterialTheme.typography.labelSmall,
+                color = HeroCardMuted
+            )
+            Text(
+                text = "~$onePieceKcal kkal",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = PrimaryDark
+            )
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            horizontalAlignment = Alignment.End
+        ) {
+            Text(
+                text = "Total Seluruh Foto",
+                style = MaterialTheme.typography.labelSmall,
+                color = HeroCardMuted
+            )
+            Text(
+                text = "$totalPhotoKcal kkal",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = HeroCardAccent
+            )
+        }
+    }
+}
+
+@Composable
+private fun AnalysisStateNotice(state: AnalysisState) {
+    val (title, body) = when (state) {
+        AnalysisState.OFFLINE_PENDING -> "Hasil offline" to
+            "Perkiraan berdasarkan porsi standar. Saat internet tersedia, foto ini akan dianalisis ulang otomatis untuk hasil yang lebih akurat dan rinci."
+        AnalysisState.OFFLINE_FINAL -> "Hasil offline" to
+            "Analisis lengkap untuk foto ini belum berhasil, jadi nilai gizi tetap berupa perkiraan porsi standar. Sesuaikan porsi bila perlu."
+        AnalysisState.REANALYZED -> "Hasil diperbarui" to
+            "Catatan ini awalnya dibuat saat offline dan sudah diperbarui otomatis dengan analisis lengkap."
+        AnalysisState.SERVER -> return
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Icon(
+                imageVector = if (state == AnalysisState.REANALYZED) Icons.Outlined.CloudDone else Icons.Outlined.CloudOff,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = body,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 16.sp
+                )
+            }
+        }
     }
 }
 

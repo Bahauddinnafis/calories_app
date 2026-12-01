@@ -124,6 +124,7 @@ private fun MainApp(
                 AppTab.Home -> HomeScreen(
                     viewModel = homeViewModel,
                     onEntryClick = scanViewModel::showHistoryDetail,
+                    onReviewPendingScan = scanViewModel::reviewPendingScan,
                     onOpenProfile = { selectedTab = AppTab.Profile },
                     onOpenHistory = { selectedTab = AppTab.History }
                 )

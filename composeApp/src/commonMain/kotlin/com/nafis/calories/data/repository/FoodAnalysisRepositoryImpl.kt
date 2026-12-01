@@ -59,7 +59,7 @@ class FoodAnalysisRepositoryImpl(private val api: CaloriesApi) : FoodAnalysisRep
             throw e
         } catch (e: Exception) {
             log.w(e) { "[NETWORK_EXCEPTION] ${e.message}" }
-            Result.failure(Exception(messageForException(e)))
+            Result.failure(exceptionFor(e))
         }
 
     private suspend fun errorFrom(response: HttpResponse): ScanRequestException {
@@ -100,10 +100,13 @@ class FoodAnalysisRepositoryImpl(private val api: CaloriesApi) : FoodAnalysisRep
         else -> "Terjadi kendala saat menghubungi layanan (kode $code). Silakan coba lagi."
     }
 
-    private fun messageForException(e: Exception): String = when (e) {
-        is HttpRequestTimeoutException -> "Analisis memakan waktu terlalu lama. Silakan coba lagi."
-        is IOException -> "Tidak dapat terhubung. Periksa koneksi internet Anda, lalu coba lagi."
-        else -> "Terjadi kendala saat menganalisis foto. Silakan coba lagi."
+    private fun exceptionFor(e: Exception): ScanRequestException = when (e) {
+        is HttpRequestTimeoutException -> ScanRequestException("Analisis memakan waktu terlalu lama. Silakan coba lagi.")
+        is IOException -> ScanRequestException(
+            message = "Tidak dapat terhubung. Periksa koneksi internet Anda, lalu coba lagi.",
+            code = ScanRequestException.CODE_NETWORK_UNAVAILABLE
+        )
+        else -> ScanRequestException("Terjadi kendala saat menganalisis foto. Silakan coba lagi.")
     }
 
     private companion object {

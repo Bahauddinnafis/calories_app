@@ -3,6 +3,7 @@ package com.nafis.calories.data.local.mapper
 import com.nafis.calories.core.serialization.AppJson
 import com.nafis.calories.data.local.entity.IngredientSnapshot
 import com.nafis.calories.data.local.entity.ScanHistoryEntity
+import com.nafis.calories.domain.model.AnalysisState
 import com.nafis.calories.domain.model.Ingredient
 import com.nafis.calories.domain.model.MealEntry
 import com.nafis.calories.domain.model.MealSource
@@ -62,7 +63,8 @@ object HistoryMapper {
             logSource = source,
             referenceId = referenceId,
             syncStatus = ScanHistoryEntity.SYNC_PENDING,
-            updatedAt = updatedAt
+            updatedAt = updatedAt,
+            analysisState = scanResult.analysisState.key
         )
     }
 
@@ -135,7 +137,8 @@ object HistoryMapper {
             } else {
                 null
             },
-            suggestedAddOns = parseAddOns(entity.addOnsJson)
+            suggestedAddOns = parseAddOns(entity.addOnsJson),
+            analysisState = AnalysisState.fromKey(entity.analysisState)
         )
     }
 
@@ -152,7 +155,8 @@ object HistoryMapper {
         energyKcal = entity.consumedEnergyKcal,
         proteinG = entity.consumedProteinG,
         carbohydrateG = entity.consumedCarbohydrateG,
-        fatG = entity.consumedFatG
+        fatG = entity.consumedFatG,
+        analysisState = AnalysisState.fromKey(entity.analysisState)
     )
 
     fun mealTypeOf(entity: ScanHistoryEntity): MealType {

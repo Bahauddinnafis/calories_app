@@ -79,6 +79,7 @@ kotlin {
 
         commonTest.dependencies {
             implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
         }
 
         androidMain.dependencies {
@@ -91,6 +92,7 @@ kotlin {
             implementation(libs.camerax.lifecycle)
             implementation(libs.camerax.view)
             implementation(libs.accompanist.permissions)
+            implementation(libs.litert)
         }
 
         iosMain.dependencies {
@@ -98,6 +100,10 @@ kotlin {
             implementation(libs.multiplatform.settings)
         }
     }
+}
+
+compose.resources {
+    packageOfResClass = "com.nafis.calories.resources"
 }
 
 room {

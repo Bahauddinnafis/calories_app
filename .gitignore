@@ -17,4 +17,5 @@ local.properties
 
 iosApp/**/xcuserdata/
 iosApp/build/
+iosApp/Pods/
 *.xcworkspace/xcuserdata/

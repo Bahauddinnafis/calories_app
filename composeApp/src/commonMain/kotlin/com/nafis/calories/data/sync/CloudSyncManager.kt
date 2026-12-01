@@ -17,6 +17,7 @@ import com.nafis.calories.data.remote.dto.WaterTodayDto
 import com.nafis.calories.data.remote.session.SessionStore
 import com.nafis.calories.data.repository.UserProfileRepositoryImpl
 import com.nafis.calories.data.repository.WaterRepositoryImpl
+import com.nafis.calories.core.network.NetworkMonitor
 import com.nafis.calories.domain.repository.WaterRepository
 import io.ktor.client.call.body
 import io.ktor.http.HttpStatusCode
@@ -27,6 +28,8 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -45,6 +48,8 @@ class CloudSyncManager(
     private val waterRepository: WaterRepositoryImpl,
     private val pendingDeletions: PendingDeletionStore,
     private val syncTrigger: SyncTrigger,
+    private val reanalyzer: OfflineReanalyzer,
+    private val networkMonitor: NetworkMonitor,
     storeFactory: KeyValueStoreFactory
 ) {
 
@@ -65,6 +70,9 @@ class CloudSyncManager(
                 scope.launch { syncNow(pullServerState = false) }
             }
         }
+        scope.launch {
+            networkMonitor.isOnline.drop(1).filter { it }.collect { syncTrigger.requestSync() }
+        }
     }
 
     private suspend fun syncNow(pullServerState: Boolean) = mutex.withLock {
@@ -72,6 +80,8 @@ class CloudSyncManager(
         step("profile") { syncProfile(pullServerState) }
         if (!ensureSession()) return@withLock
         step("deletions") { flushDeletions() }
+        if (!ensureSession()) return@withLock
+        step("offline reanalysis") { reanalyzer.run() }
         if (!ensureSession()) return@withLock
         step("meal logs") { pushMealLogs() }
         if (!ensureSession()) return@withLock
