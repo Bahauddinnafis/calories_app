@@ -18,6 +18,7 @@ import com.nafis.calories.data.remote.session.SessionStore
 import com.nafis.calories.data.repository.UserProfileRepositoryImpl
 import com.nafis.calories.data.repository.WaterRepositoryImpl
 import com.nafis.calories.core.network.NetworkMonitor
+import com.nafis.calories.domain.model.HydrationRules
 import com.nafis.calories.domain.repository.WaterRepository
 import io.ktor.client.call.body
 import io.ktor.http.HttpStatusCode
@@ -213,7 +214,8 @@ class CloudSyncManager(
         val today = api.getWaterToday()
         if (today.status.isSuccess()) {
             val water = today.body<WaterTodayDto>()
-            waterRepository.applyServerToday(water.date, water.totalGlasses)
+            val waterLogGlasses = water.waterLogMl?.let { HydrationRules.glassesOf(it.toDouble()) }
+            waterRepository.applyServerToday(water.date, waterLogGlasses ?: water.totalGlasses)
         }
     }
 
@@ -236,6 +238,7 @@ class CloudSyncManager(
                 sugarG = totalSugarG?.times(factor),
                 sodiumMg = totalSodiumMg?.times(factor)
             ),
+            hydrationMl = consumedHydrationMl,
             loggedAt = timestamp
         )
     }

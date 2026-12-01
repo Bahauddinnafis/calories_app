@@ -47,6 +47,10 @@ internal object DatabaseMigrations {
             "`attempts` INTEGER NOT NULL, `resultJson` TEXT)"
     )
 
+    private val MIGRATION_12_13 = migration(12, 13,
+        "ALTER TABLE $TABLE ADD COLUMN hydrationMl REAL"
+    )
+
     val all: Array<Migration> = arrayOf(
         MIGRATION_4_5,
         MIGRATION_5_6,
@@ -55,7 +59,8 @@ internal object DatabaseMigrations {
         MIGRATION_8_9,
         MIGRATION_9_10,
         MIGRATION_10_11,
-        MIGRATION_11_12
+        MIGRATION_11_12,
+        MIGRATION_12_13
     )
 
     private fun migration(from: Int, to: Int, vararg statements: String): Migration =

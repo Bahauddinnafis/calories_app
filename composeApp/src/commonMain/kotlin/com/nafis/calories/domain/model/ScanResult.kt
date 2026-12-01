@@ -31,8 +31,18 @@ data class ScanResult(
     val mealType: MealType? = null,
     val isUserCorrected: Boolean = false,
     val suggestedAddOns: List<SuggestedAddOn> = emptyList(),
-    val analysisState: AnalysisState = AnalysisState.SERVER
+    val analysisState: AnalysisState = AnalysisState.SERVER,
+    val reportedHydrationMl: Double? = null
 ) {
+    val hydrationMl: Double?
+        get() = HydrationRules.resolveMl(reportedHydrationMl, mealName, servingWeightG, totalNutrition.energyKcal)
+
+    fun hydrationMlFor(consumedWeightG: Double): Double? {
+        val full = hydrationMl ?: return null
+        val base = servingWeightG.takeIf { it > 0.0 } ?: return full
+        return full * (consumedWeightG / base)
+    }
+
     val defaultConsumedWeightG: Double
         get() {
             if (singleServingWeightG != null && singleServingWeightG > 0.0) {

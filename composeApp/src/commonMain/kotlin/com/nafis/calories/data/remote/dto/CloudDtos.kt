@@ -159,6 +159,7 @@ data class MealLogRequestDto(
     @SerialName("meal_type") val mealType: String?,
     @SerialName("consumed_weight_g") val consumedWeightG: Double?,
     @SerialName("nutrition") val nutrition: BasicNutritionDto,
+    @SerialName("hydration_ml") val hydrationMl: Double? = null,
     @SerialName("logged_at") val loggedAt: Long
 )
 
@@ -183,5 +184,6 @@ data class WaterTodayDto(
     @SerialName("date") val date: String? = null,
     @SerialName("total_ml") val totalMl: Int? = null,
     @SerialName("total_glasses") val totalGlasses: Int? = null,
+    @SerialName("water_log_ml") val waterLogMl: Int? = null,
     @SerialName("target_glasses") val targetGlasses: Int? = null
 )

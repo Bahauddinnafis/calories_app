@@ -14,7 +14,7 @@ import kotlinx.coroutines.IO
 
 @Database(
     entities = [ScanHistoryEntity::class, PendingScanEntity::class],
-    version = 12,
+    version = 13,
     exportSchema = true
 )
 @ConstructedBy(AppDatabaseConstructor::class)

@@ -6,6 +6,7 @@ import com.nafis.calories.domain.model.DailyInsight
 import com.nafis.calories.domain.model.DailyInsightQuery
 import com.nafis.calories.domain.model.DailyTargetCalculator
 import com.nafis.calories.domain.model.DailyTargets
+import com.nafis.calories.domain.model.HydrationRules
 import com.nafis.calories.domain.model.MealEntry
 import com.nafis.calories.domain.model.MealRecommendation
 import com.nafis.calories.domain.model.MealRecommendations
@@ -43,7 +44,8 @@ data class DailySummary(
     val energyKcal: Int = 0,
     val proteinG: Int = 0,
     val carbohydrateG: Int = 0,
-    val fatG: Int = 0
+    val fatG: Int = 0,
+    val hydrationMl: Double = 0.0
 )
 
 sealed interface RecommendationUiState {
@@ -102,7 +104,8 @@ class HomeViewModel(
         insight,
         recommendations
     ) { (all, summary), (profile, targets), (water, pending), insight, recommendations ->
-        HomeUiState(all, summary, targets, profile, water, insight, recommendations, pending)
+        val glasses = HydrationRules.totalGlasses(water, summary.hydrationMl)
+        HomeUiState(all, summary, targets, profile, glasses, insight, recommendations, pending)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
     init {
@@ -111,7 +114,9 @@ class HomeViewModel(
             profileRepository.dailyTargets,
             profileRepository.profile.filterNotNull(),
             waterRepository.waterGlasses
-        ) { summary, targets, profile, water -> CoachingInput(summary, targets, profile, water) }
+        ) { summary, targets, profile, water ->
+            CoachingInput(summary, targets, profile, HydrationRules.totalGlasses(water, summary.hydrationMl))
+        }
             .distinctUntilChanged()
 
         viewModelScope.launch {
@@ -186,7 +191,8 @@ class HomeViewModel(
             energyKcal = todays.sumOf { it.energyKcal ?: 0.0 }.formatKcalInt(),
             proteinG = todays.sumOf { it.proteinG ?: 0.0 }.formatKcalInt(),
             carbohydrateG = todays.sumOf { it.carbohydrateG ?: 0.0 }.formatKcalInt(),
-            fatG = todays.sumOf { it.fatG ?: 0.0 }.formatKcalInt()
+            fatG = todays.sumOf { it.fatG ?: 0.0 }.formatKcalInt(),
+            hydrationMl = todays.sumOf { it.hydrationMl ?: 0.0 }
         )
     }
 

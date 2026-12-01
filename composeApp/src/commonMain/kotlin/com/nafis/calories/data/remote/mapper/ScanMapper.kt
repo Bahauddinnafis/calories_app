@@ -46,7 +46,8 @@ object ScanMapper {
             aiDisclaimerText = ScanNotes.aiDisclaimer(aiNotice),
             status = ScanStatus.resolve(dto.status, ingredients, totals, totalsComplete),
             errors = dto.errors.orEmpty().map { it.toDomain() },
-            suggestedAddOns = dto.suggestedAddOns.orEmpty().mapNotNull { it.toDomain() }
+            suggestedAddOns = dto.suggestedAddOns.orEmpty().mapNotNull { it.toDomain() },
+            reportedHydrationMl = dto.hydrationMl
         )
     }
 

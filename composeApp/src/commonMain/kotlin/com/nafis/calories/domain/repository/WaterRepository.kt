@@ -1,5 +1,6 @@
 package com.nafis.calories.domain.repository
 
+import com.nafis.calories.domain.model.HydrationRules
 import kotlinx.coroutines.flow.StateFlow
 
 interface WaterRepository {
@@ -11,7 +12,7 @@ interface WaterRepository {
     fun refresh()
 
     companion object {
-        const val ML_PER_GLASS = 250
+        const val ML_PER_GLASS = HydrationRules.ML_PER_GLASS
         const val MAX_GLASSES = 20
     }
 }

@@ -64,7 +64,8 @@ object HistoryMapper {
             referenceId = referenceId,
             syncStatus = ScanHistoryEntity.SYNC_PENDING,
             updatedAt = updatedAt,
-            analysisState = scanResult.analysisState.key
+            analysisState = scanResult.analysisState.key,
+            hydrationMl = scanResult.reportedHydrationMl
         )
     }
 
@@ -138,7 +139,8 @@ object HistoryMapper {
                 null
             },
             suggestedAddOns = parseAddOns(entity.addOnsJson),
-            analysisState = AnalysisState.fromKey(entity.analysisState)
+            analysisState = AnalysisState.fromKey(entity.analysisState),
+            reportedHydrationMl = entity.hydrationMl
         )
     }
 
@@ -156,7 +158,8 @@ object HistoryMapper {
         proteinG = entity.consumedProteinG,
         carbohydrateG = entity.consumedCarbohydrateG,
         fatG = entity.consumedFatG,
-        analysisState = AnalysisState.fromKey(entity.analysisState)
+        analysisState = AnalysisState.fromKey(entity.analysisState),
+        hydrationMl = entity.consumedHydrationMl
     )
 
     fun mealTypeOf(entity: ScanHistoryEntity): MealType {

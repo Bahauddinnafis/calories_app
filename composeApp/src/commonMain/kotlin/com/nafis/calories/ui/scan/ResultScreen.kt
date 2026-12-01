@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Edit
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nafis.calories.domain.model.AnalysisState
+import com.nafis.calories.domain.model.HydrationRules
 import com.nafis.calories.domain.model.ScanResult
 import com.nafis.calories.domain.model.formatKcalInt
 import com.nafis.calories.ui.components.PrimaryButton
@@ -64,6 +66,8 @@ import com.nafis.calories.ui.theme.PrimaryDark
 import com.nafis.calories.ui.theme.ProteinBgColor
 import com.nafis.calories.ui.theme.ProteinColor
 import com.nafis.calories.ui.theme.Spacing
+import com.nafis.calories.ui.theme.WaterBgColor
+import com.nafis.calories.ui.theme.WaterColor
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -121,6 +125,7 @@ fun ResultScreen(
     val isOffline = scanResult.analysisState.isOffline
     val personalNote = scanResult.personalNutritionNote?.trim()?.takeIf { it.isNotEmpty() }
     val aiDisclaimer = scanResult.aiDisclaimerText?.trim()?.takeIf { it.isNotEmpty() && !isManualEntry && !isOffline }
+    val hydrationMl = scanResult.hydrationMlFor(currentServingWeightG)
 
     Column(
         modifier = Modifier
@@ -196,6 +201,11 @@ fun ResultScreen(
                     contentScale = ContentScale.Crop
                 )
             }
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+
+        if (hydrationMl != null) {
+            HydrationNotice(hydrationMl)
             Spacer(modifier = Modifier.height(16.dp))
         }
 
@@ -581,6 +591,44 @@ private fun PhotoTotalsRow(unitName: String, onePieceKcal: Int, totalPhotoKcal: 
                 fontWeight = FontWeight.Bold,
                 color = HeroCardAccent
             )
+        }
+    }
+}
+
+@Composable
+private fun HydrationNotice(hydrationMl: Double) {
+    val glasses = HydrationRules.glassesOf(hydrationMl)
+    val glassesText = if (glasses > 0) " (≈ $glasses gelas)" else ""
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = WaterBgColor
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Icon(
+                imageVector = Icons.Filled.WaterDrop,
+                contentDescription = null,
+                tint = WaterColor,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Text(
+                    text = "Dihitung ke hidrasi: ${hydrationMl.roundToInt()} ml$glassesText",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = WaterColor
+                )
+                Text(
+                    text = "Jumlah ini ikut menambah target minum harian Anda dan menyesuaikan porsi yang Anda pilih.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 16.sp
+                )
+            }
         }
     }
 }

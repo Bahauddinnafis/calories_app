@@ -4,6 +4,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.nafis.calories.domain.model.AnalysisState
+import com.nafis.calories.domain.model.HydrationRules
 import kotlinx.serialization.Serializable
 
 @Entity(tableName = "scan_history_v2")
@@ -53,7 +54,8 @@ data class ScanHistoryEntity(
     @ColumnInfo(defaultValue = "'server'")
     val analysisState: String = AnalysisState.SERVER.key,
     @ColumnInfo(defaultValue = "0")
-    val analysisAttempts: Int = 0
+    val analysisAttempts: Int = 0,
+    val hydrationMl: Double? = null
 ) {
     val resolvedLogSource: String
         get() = logSource ?: when {
@@ -85,6 +87,8 @@ data class ScanHistoryEntity(
     val consumedProteinG: Double? get() = totalProteinG?.times(consumedFactor)
     val consumedCarbohydrateG: Double? get() = totalCarbohydrateG?.times(consumedFactor)
     val consumedFatG: Double? get() = totalFatG?.times(consumedFactor)
+    val consumedHydrationMl: Double?
+        get() = HydrationRules.resolveMl(hydrationMl, mealName, servingWeightG, totalEnergyKcal)?.times(consumedFactor)
 }
 
 @Serializable

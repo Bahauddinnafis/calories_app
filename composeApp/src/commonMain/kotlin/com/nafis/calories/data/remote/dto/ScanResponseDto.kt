@@ -45,6 +45,9 @@ data class ScanResponseDto(
     @SerialName("ai_notice")
     val aiNotice: String? = null,
 
+    @SerialName("hydration_ml")
+    val hydrationMl: Double? = null,
+
     @SerialName("created_at")
     val createdAt: String
 )
