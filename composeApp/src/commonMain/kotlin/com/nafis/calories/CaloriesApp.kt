@@ -1,6 +1,7 @@
 package com.nafis.calories
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +34,10 @@ import com.nafis.calories.ui.scan.ScanFlow
 import com.nafis.calories.ui.scan.ScanUiState
 import com.nafis.calories.ui.scan.ScanViewModel
 import com.nafis.calories.ui.theme.CaloriesTheme
+import com.nafis.calories.ui.workout.ActiveWorkoutBanner
+import com.nafis.calories.ui.workout.WorkoutScreen
+import com.nafis.calories.ui.workout.WorkoutScreenState
+import com.nafis.calories.ui.workout.WorkoutViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -74,45 +79,76 @@ private fun MainApp(
     val scanViewModel = koinViewModel<ScanViewModel>()
     val homeViewModel = koinViewModel<HomeViewModel>()
     val historyViewModel = koinViewModel<HistoryViewModel>()
+    val workoutViewModel = koinViewModel<WorkoutViewModel>()
 
     var selectedTab by rememberSaveable { mutableStateOf(AppTab.Home) }
+    var isProfileOpen by rememberSaveable { mutableStateOf(false) }
     val scanState by scanViewModel.uiState.collectAsStateWithLifecycle()
     val dailyTargets by profileViewModel.dailyTargets.collectAsStateWithLifecycle()
+    val workoutState by workoutViewModel.uiState.collectAsStateWithLifecycle()
+    val isWorkoutDetailOpen = selectedTab == AppTab.Workout && workoutState.screen != WorkoutScreenState.Overview
 
-    LifecycleResumeEffect(homeViewModel) {
+    LifecycleResumeEffect(homeViewModel, workoutViewModel) {
         homeViewModel.refreshWater()
+        workoutViewModel.onAppForeground()
         onPauseOrDispose { }
     }
 
     NavigationBackHandler(
         state = rememberNavigationEventState(currentInfo = NavigationEventInfo.None),
-        isBackEnabled = selectedTab != AppTab.Home || scanState !is ScanUiState.Home,
+        isBackEnabled = isProfileOpen || selectedTab != AppTab.Home || scanState !is ScanUiState.Home,
         onBackCompleted = {
             when {
+                isProfileOpen -> isProfileOpen = false
                 scanState is ScanUiState.Editing -> scanViewModel.cancelCorrection()
                 scanState !is ScanUiState.Home -> scanViewModel.resetState()
+                isWorkoutDetailOpen -> workoutViewModel.back()
                 else -> selectedTab = AppTab.Home
             }
         }
     )
 
-    val showBottomBar = scanState is ScanUiState.Home || scanState is ScanUiState.Success || scanState is ScanUiState.Warning
+    val showBottomBar = !isProfileOpen && !isWorkoutDetailOpen &&
+        (scanState is ScanUiState.Home || scanState is ScanUiState.Success || scanState is ScanUiState.Warning)
+    val openWorkout = {
+        isProfileOpen = false
+        selectedTab = AppTab.Workout
+    }
 
     Scaffold(
         bottomBar = {
             if (showBottomBar) {
-                CaloriesBottomBar(
-                    selectedTab = selectedTab,
-                    onTabSelected = { tab ->
-                        selectedTab = tab
-                        if (scanState !is ScanUiState.Home) scanViewModel.resetState()
-                    },
-                    onScanClick = scanViewModel::openScanner
-                )
+                Column {
+                    workoutState.activeWorkout?.let { workout ->
+                        ActiveWorkoutBanner(
+                            workout = workout,
+                            onClick = {
+                                if (scanState !is ScanUiState.Home) scanViewModel.resetState()
+                                openWorkout()
+                                workoutViewModel.openLive()
+                            }
+                        )
+                    }
+                    CaloriesBottomBar(
+                        selectedTab = selectedTab,
+                        onTabSelected = { tab ->
+                            selectedTab = tab
+                            isProfileOpen = false
+                            if (scanState !is ScanUiState.Home) scanViewModel.resetState()
+                        },
+                        onScanClick = scanViewModel::openScanner
+                    )
+                }
             }
         }
     ) { paddingValues ->
-        if (scanState !is ScanUiState.Home) {
+        if (isProfileOpen) {
+            ProfileScreen(
+                viewModel = profileViewModel,
+                onEditProfiling = onStartOnboarding,
+                onBack = { isProfileOpen = false }
+            )
+        } else if (scanState !is ScanUiState.Home) {
             ScanFlow(
                 state = scanState,
                 viewModel = scanViewModel,
@@ -125,8 +161,11 @@ private fun MainApp(
                     viewModel = homeViewModel,
                     onEntryClick = scanViewModel::showHistoryDetail,
                     onReviewPendingScan = scanViewModel::reviewPendingScan,
-                    onOpenProfile = { selectedTab = AppTab.Profile },
-                    onOpenHistory = { selectedTab = AppTab.History }
+                    onOpenProfile = { isProfileOpen = true },
+                    onOpenHistory = { selectedTab = AppTab.History },
+                    workoutSummary = workoutState.today,
+                    activeWorkout = workoutState.activeWorkout,
+                    onOpenWorkout = openWorkout
                 )
                 AppTab.History -> HistoryScreen(
                     viewModel = historyViewModel,
@@ -137,7 +176,7 @@ private fun MainApp(
                     dailyTargetKcal = dailyTargets.energyKcal
                 )
                 AppTab.Target -> TargetScreen(viewModel = profileViewModel, onEditProfiling = onStartOnboarding)
-                AppTab.Profile -> ProfileScreen(viewModel = profileViewModel, onEditProfiling = onStartOnboarding)
+                AppTab.Workout -> WorkoutScreen(viewModel = workoutViewModel)
             }
         }
     }

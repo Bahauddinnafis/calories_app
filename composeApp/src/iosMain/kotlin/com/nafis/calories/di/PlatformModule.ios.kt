@@ -9,6 +9,10 @@ import com.nafis.calories.core.storage.UserDefaultsStoreFactory
 import com.nafis.calories.data.local.databaseBuilder
 import com.nafis.calories.data.local.documentDirectory
 import com.nafis.calories.data.local.image.ImageStore
+import com.nafis.calories.data.workout.NoOpWorkoutServiceLauncher
+import com.nafis.calories.data.workout.UnavailableWorkoutSensors
+import com.nafis.calories.data.workout.WorkoutSensors
+import com.nafis.calories.data.workout.WorkoutServiceLauncher
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.darwin.Darwin
 import org.koin.core.module.Module
@@ -21,4 +25,6 @@ internal actual val platformModule: Module = module {
     single { databaseBuilder() }
     single { ImageStore(baseDir = documentDirectory(), clock = get()) }
     single<NetworkMonitor> { IosNetworkMonitor() }
+    single<WorkoutSensors> { UnavailableWorkoutSensors }
+    single<WorkoutServiceLauncher> { NoOpWorkoutServiceLauncher }
 }

@@ -86,6 +86,9 @@ import com.nafis.calories.domain.model.DailyInsight
 import com.nafis.calories.domain.model.MealEntry
 import com.nafis.calories.domain.model.MealRecommendation
 import com.nafis.calories.domain.model.PackagedProduct
+import com.nafis.calories.domain.model.ActiveWorkout
+import com.nafis.calories.domain.model.WorkoutDaySummary
+import com.nafis.calories.ui.workout.WorkoutTodayCard
 import com.nafis.calories.domain.model.formatKcalInt
 import com.nafis.calories.ui.components.AnalysisStateLabel
 import com.nafis.calories.ui.theme.CarbBgColor
@@ -105,7 +108,10 @@ fun HomeScreen(
     onEntryClick: (MealEntry, ByteArray?) -> Unit,
     onReviewPendingScan: (Long) -> Unit,
     onOpenProfile: () -> Unit,
-    onOpenHistory: () -> Unit
+    onOpenHistory: () -> Unit,
+    workoutSummary: WorkoutDaySummary,
+    activeWorkout: ActiveWorkout?,
+    onOpenWorkout: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -331,6 +337,14 @@ fun HomeScreen(
                     }
                 }
             }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            WorkoutTodayCard(
+                summary = workoutSummary,
+                activeWorkout = activeWorkout,
+                onClick = onOpenWorkout
+            )
 
             Spacer(modifier = Modifier.height(20.dp))
 

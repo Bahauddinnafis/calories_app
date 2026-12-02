@@ -51,6 +51,18 @@ internal object DatabaseMigrations {
         "ALTER TABLE $TABLE ADD COLUMN hydrationMl REAL"
     )
 
+    private val MIGRATION_13_14 = migration(13, 14,
+        "CREATE TABLE IF NOT EXISTS `workout_sessions` (`clientId` TEXT NOT NULL, `workoutType` TEXT NOT NULL, " +
+            "`workoutName` TEXT NOT NULL, `startedAt` INTEGER NOT NULL, `endedAt` INTEGER NOT NULL, " +
+            "`timezone` TEXT NOT NULL, `activeDurationS` INTEGER NOT NULL, `pausedDurationS` INTEGER NOT NULL, " +
+            "`steps` INTEGER, `distanceM` REAL, `gpsCoveredS` INTEGER, `peakSpeedKmh` REAL, " +
+            "`stepsSource` TEXT NOT NULL, `distanceSource` TEXT NOT NULL, `weightKg` REAL NOT NULL, " +
+            "`metUsed` REAL NOT NULL, `activeKcal` REAL NOT NULL, `calcVersion` TEXT NOT NULL, " +
+            "`catalogVersion` TEXT NOT NULL, `syncStatus` TEXT NOT NULL, `remoteId` TEXT, `deletedAt` INTEGER, " +
+            "PRIMARY KEY(`clientId`))",
+        "CREATE INDEX IF NOT EXISTS `index_workout_sessions_startedAt` ON `workout_sessions` (`startedAt`)"
+    )
+
     val all: Array<Migration> = arrayOf(
         MIGRATION_4_5,
         MIGRATION_5_6,
@@ -60,7 +72,8 @@ internal object DatabaseMigrations {
         MIGRATION_9_10,
         MIGRATION_10_11,
         MIGRATION_11_12,
-        MIGRATION_12_13
+        MIGRATION_12_13,
+        MIGRATION_13_14
     )
 
     private fun migration(from: Int, to: Int, vararg statements: String): Migration =

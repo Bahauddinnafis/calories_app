@@ -1,0 +1,117 @@
+{
+  "version": "compendium-2024.1",
+  "source": "2024 Adult Compendium of Physical Activities (Herrmann et al., J Sport Health Sci 2024), pacompendium.com",
+  "items": [
+    {
+      "key": "walking",
+      "name": "Jalan Kaki",
+      "tracking": "steps_gps",
+      "speed_formula": "walking",
+      "met": 3.8,
+      "valid_speed_kmh": { "min": 3.0, "max": 8.0 },
+      "speed_limit_kmh": 12.0,
+      "compendium_code": "17190"
+    },
+    {
+      "key": "brisk_walking",
+      "name": "Jalan Cepat",
+      "tracking": "steps_gps",
+      "speed_formula": "walking",
+      "met": 4.8,
+      "valid_speed_kmh": { "min": 3.0, "max": 8.0 },
+      "speed_limit_kmh": 12.0,
+      "compendium_code": "17200"
+    },
+    {
+      "key": "jogging",
+      "name": "Jogging",
+      "tracking": "steps_gps",
+      "speed_formula": "running",
+      "met": 7.5,
+      "valid_speed_kmh": { "min": 6.0, "max": 12.0 },
+      "speed_limit_kmh": 20.0,
+      "compendium_code": "12020"
+    },
+    {
+      "key": "running",
+      "name": "Lari",
+      "tracking": "steps_gps",
+      "speed_formula": "running",
+      "met": 9.3,
+      "valid_speed_kmh": { "min": 8.0, "max": 24.0 },
+      "speed_limit_kmh": 30.0,
+      "compendium_code": "12050"
+    },
+    {
+      "key": "cycling",
+      "name": "Bersepeda",
+      "tracking": "gps",
+      "met": 7.0,
+      "speed_limit_kmh": 60.0,
+      "compendium_code": "01014"
+    },
+    {
+      "key": "treadmill",
+      "name": "Treadmill",
+      "tracking": "steps",
+      "met": 3.8,
+      "compendium_code": "17355"
+    },
+    {
+      "key": "yoga",
+      "name": "Yoga",
+      "tracking": "timed",
+      "met": 2.3,
+      "compendium_code": "02150"
+    },
+    {
+      "key": "hiit",
+      "name": "HIIT",
+      "tracking": "timed",
+      "met": 7.0,
+      "compendium_code": "02210"
+    },
+    {
+      "key": "weight_training",
+      "name": "Angkat Beban",
+      "tracking": "timed",
+      "met": 3.5,
+      "compendium_code": "02054"
+    },
+    {
+      "key": "aerobics",
+      "name": "Senam Aerobik",
+      "tracking": "timed",
+      "met": 7.3,
+      "compendium_code": "02000"
+    },
+    {
+      "key": "swimming",
+      "name": "Renang",
+      "tracking": "timed",
+      "met": 6.0,
+      "compendium_code": "18310"
+    },
+    {
+      "key": "badminton",
+      "name": "Bulu Tangkis",
+      "tracking": "timed",
+      "met": 5.5,
+      "compendium_code": "15030"
+    },
+    {
+      "key": "futsal",
+      "name": "Futsal",
+      "tracking": "timed",
+      "met": 7.8,
+      "compendium_code": "15195"
+    },
+    {
+      "key": "soccer",
+      "name": "Sepak Bola",
+      "tracking": "timed",
+      "met": 7.0,
+      "compendium_code": "15610"
+    }
+  ]
+}

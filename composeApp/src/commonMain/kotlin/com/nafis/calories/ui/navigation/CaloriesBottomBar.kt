@@ -18,10 +18,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.CenterFocusWeak
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.TrackChanges
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,7 +43,7 @@ enum class AppTab(val label: String, val icon: ImageVector) {
     Home("Beranda", Icons.Filled.Home),
     History("Riwayat", Icons.AutoMirrored.Filled.List),
     Target("Target", Icons.Filled.TrackChanges),
-    Profile("Profil", Icons.Filled.Person)
+    Workout("Olahraga", Icons.AutoMirrored.Filled.DirectionsRun)
 }
 
 private val InactiveColor = Color(0xFF94A3B8)
@@ -79,7 +79,7 @@ fun CaloriesBottomBar(
                 NavBarItem(AppTab.History, selectedTab, onTabSelected)
                 Spacer(modifier = Modifier.weight(1f))
                 NavBarItem(AppTab.Target, selectedTab, onTabSelected)
-                NavBarItem(AppTab.Profile, selectedTab, onTabSelected)
+                NavBarItem(AppTab.Workout, selectedTab, onTabSelected)
             }
         }
 
