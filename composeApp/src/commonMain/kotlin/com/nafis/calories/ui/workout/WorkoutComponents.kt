@@ -216,18 +216,14 @@ fun ActiveWorkoutBanner(workout: ActiveWorkout, onClick: () -> Unit) {
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = workout.type.name + when (workout.status) {
-                        WorkoutStatus.RUNNING -> ""
-                        WorkoutStatus.PAUSED -> " · Dijeda"
-                        WorkoutStatus.AUTO_PAUSED -> " · Menunggu gerakan"
-                    },
+                    text = "${workout.type.name} · ${WorkoutFormat.status(workout)}",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = HeroCardText
                 )
                 Text(
                     text = buildList {
-                        add(WorkoutFormat.clock(workout.activeDurationS))
+                        add(WorkoutFormat.clock(workout.durationS))
                         workout.distanceM?.let { add(WorkoutFormat.distance(it)) }
                         add("${WorkoutFormat.kcal(workout.activeKcal)} kkal")
                     }.joinToString(" · "),

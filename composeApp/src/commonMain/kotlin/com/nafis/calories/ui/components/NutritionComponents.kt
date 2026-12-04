@@ -1,6 +1,7 @@
 package com.nafis.calories.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -305,10 +306,11 @@ private fun LaypersonNutrientItem(
 
 @Composable
 private fun NutrientLevelBadge(level: NutrientLevel) {
+    val isDark = isSystemInDarkTheme()
     val (bgColor, textColor) = when (level) {
-        NutrientLevel.LOW -> Pair(Color(0xFFE8F5E9), Color(0xFF2E7D32))
-        NutrientLevel.MODERATE -> Pair(Color(0xFFFFF8E1), Color(0xFFF57F17))
-        NutrientLevel.HIGH -> Pair(Color(0xFFFFEBEE), Color(0xFFC62828))
+        NutrientLevel.LOW -> if (isDark) Color(0xFF14331C) to Color(0xFF86EFAC) else Color(0xFFE8F5E9) to Color(0xFF2E7D32)
+        NutrientLevel.MODERATE -> if (isDark) Color(0xFF332609) to Color(0xFFFCD34D) else Color(0xFFFFF8E1) to Color(0xFFF57F17)
+        NutrientLevel.HIGH -> if (isDark) Color(0xFF38161B) to Color(0xFFFCA5A5) else Color(0xFFFFEBEE) to Color(0xFFC62828)
     }
 
     Surface(shape = CircleShape, color = bgColor) {

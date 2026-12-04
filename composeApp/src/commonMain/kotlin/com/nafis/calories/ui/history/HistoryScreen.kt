@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,6 +46,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nafis.calories.domain.model.DailyTargetCalculator
 import com.nafis.calories.domain.model.MealEntry
 import com.nafis.calories.ui.components.AnalysisStateLabel
+import com.nafis.calories.ui.components.MealThumbnail
+import com.nafis.calories.utils.NutritionFormatter
 import com.nafis.calories.ui.theme.DangerColor
 import com.nafis.calories.ui.theme.Primary
 import com.nafis.calories.ui.theme.PrimaryAccent
@@ -75,7 +78,7 @@ fun HistoryScreen(
         if (weeklyTotals.isNotEmpty()) {
             weeklyTotals.map { it.energyKcal }.average().roundToInt()
         } else {
-            1720
+            0
         }
     }
 
@@ -130,7 +133,7 @@ fun HistoryScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(84.dp),
+                        .height(100.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.Bottom
                 ) {
@@ -142,7 +145,7 @@ fun HistoryScreen(
 
                         val energyKcal = dayTotal.energyKcal
                         val fraction = (energyKcal / maxTarget).coerceIn(0.0, 1.25)
-                        val barHeight = (70.dp * fraction.toFloat()).coerceAtLeast(8.dp)
+                        val barHeight = (58.dp * fraction.toFloat()).coerceAtLeast(8.dp)
 
                         val barColor = when {
                             energyKcal > maxTarget -> DangerColor
@@ -195,7 +198,8 @@ fun HistoryScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(bottom = Spacing.screenBottom)
             ) {
                 historiesByDay.forEach { (startOfDay, dayItems) ->
                     item {
@@ -208,7 +212,7 @@ fun HistoryScreen(
                         )
                     }
 
-                    items(dayItems) { history ->
+                    items(dayItems, key = { it.id }) { history ->
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -227,32 +231,30 @@ fun HistoryScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Surface(
-                                    modifier = Modifier.size(42.dp),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = Icons.Default.Restaurant,
-                                            contentDescription = null,
-                                            tint = Primary,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
+                                MealThumbnail(
+                                    entry = history,
+                                    modifier = Modifier
+                                        .size(52.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                )
 
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = history.mealName,
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = "${DateFormat.time(history.timestamp)} • K ${(history.carbohydrateG ?: 0.0).toInt()}g • P ${(history.proteinG ?: 0.0).toInt()}g • L ${(history.fatG ?: 0.0).toInt()}g",
+                                        text = "${DateFormat.time(history.timestamp)} • K ${(history.carbohydrateG ?: 0.0).toInt()}g • P ${(history.proteinG ?: 0.0).toInt()}g • L ${(history.fatG ?: 0.0).toInt()}g" +
+                                            history.sugarG?.let { " • Gula ${NutritionFormatter.formatMacro(it)}g" }.orEmpty() +
+                                            history.freeSugarsG?.let { " (bebas ${NutritionFormatter.formatMacro(it)}g)" }.orEmpty(),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     AnalysisStateLabel(history.analysisState, modifier = Modifier.padding(top = 4.dp))
                                 }
@@ -266,7 +268,7 @@ fun HistoryScreen(
 
                                 IconButton(
                                     onClick = { pendingDeleteHistory = history },
-                                    modifier = Modifier.size(28.dp)
+                                    modifier = Modifier.size(40.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Delete,
@@ -304,7 +306,5 @@ fun HistoryScreen(
                 }
             )
         }
-
-        Spacer(modifier = Modifier.height(100.dp))
     }
 }

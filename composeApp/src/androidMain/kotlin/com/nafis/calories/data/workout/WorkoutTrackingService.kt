@@ -11,6 +11,8 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.VibrationEffect
+import android.os.VibratorManager
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -22,6 +24,7 @@ import com.nafis.calories.domain.model.TrackerState
 import com.nafis.calories.domain.model.WorkoutStatus
 import com.nafis.calories.domain.repository.WorkoutTracker
 import com.nafis.calories.shared.R
+import com.nafis.calories.ui.workout.WorkoutFormat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -35,6 +38,8 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.seconds
+
+private enum class MovementPhase { MOVING, STILL, MANUAL }
 
 class WorkoutTrackingService : Service(), KoinComponent {
 
@@ -54,7 +59,12 @@ class WorkoutTrackingService : Service(), KoinComponent {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (observeJob == null) observeJob = scope.launch { observeTracker() }
+        if (observeJob == null) {
+            observeJob = scope.launch {
+                launch { vibrateOnMovementChanges() }
+                observeTracker()
+            }
+        }
         return START_STICKY
     }
 
@@ -95,6 +105,31 @@ class WorkoutTrackingService : Service(), KoinComponent {
             }
     }
 
+    private suspend fun vibrateOnMovementChanges() {
+        var previous: MovementPhase? = null
+        tracker.state.collect { state ->
+            val phase = (state as? TrackerState.Active)?.workout?.let(::movementPhase)
+            val before = previous
+            previous = phase
+            when {
+                before == MovementPhase.STILL && phase == MovementPhase.MOVING -> vibrate(MOVING_PATTERN)
+                before == MovementPhase.MOVING && phase == MovementPhase.STILL -> vibrate(STOPPED_PATTERN)
+            }
+        }
+    }
+
+    private fun movementPhase(workout: ActiveWorkout): MovementPhase = when (workout.status) {
+        WorkoutStatus.RUNNING -> MovementPhase.MOVING
+        WorkoutStatus.AUTO_PAUSED -> MovementPhase.STILL
+        WorkoutStatus.PAUSED -> MovementPhase.MANUAL
+    }
+
+    private fun vibrate(pattern: LongArray) {
+        val vibrator = getSystemService(VibratorManager::class.java)?.defaultVibrator ?: return
+        if (!vibrator.hasVibrator()) return
+        vibrator.vibrate(VibrationEffect.createWaveform(pattern, NO_REPEAT))
+    }
+
     @SuppressLint("MissingPermission")
     private fun notify(notification: Notification) {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
@@ -123,23 +158,21 @@ class WorkoutTrackingService : Service(), KoinComponent {
         launchAppIntent()?.let(builder::setContentIntent)
         if (workout == null) return builder.build()
 
-        return when (workout.status) {
-            WorkoutStatus.RUNNING -> builder
+        builder.setContentTitle("${workout.type.name} · ${WorkoutFormat.status(workout)}")
+        if (workout.isTimerRunning) {
+            builder
                 .setUsesChronometer(true)
                 .setShowWhen(true)
-                .setWhen(System.currentTimeMillis() - workout.activeDurationS * MS_PER_SECOND)
-                .addAction(0, "Jeda", serviceIntent(ACTION_PAUSE))
-                .build()
-            WorkoutStatus.AUTO_PAUSED -> builder
+                .setWhen(System.currentTimeMillis() - workout.durationS * MS_PER_SECOND)
+        } else {
+            builder
                 .setShowWhen(false)
-                .setContentTitle("${workout.type.name} · Menunggu gerakan")
-                .addAction(0, "Jeda", serviceIntent(ACTION_PAUSE))
-                .build()
-            WorkoutStatus.PAUSED -> builder
-                .setShowWhen(false)
-                .setContentTitle("${workout.type.name} · Dijeda")
-                .addAction(0, "Lanjutkan", serviceIntent(ACTION_RESUME))
-                .build()
+                .setSubText(WorkoutFormat.clock(workout.durationS))
+        }
+        return if (workout.status == WorkoutStatus.PAUSED) {
+            builder.addAction(0, "Lanjutkan", serviceIntent(ACTION_RESUME)).build()
+        } else {
+            builder.addAction(0, "Jeda", serviceIntent(ACTION_PAUSE)).build()
         }
     }
 
@@ -168,6 +201,7 @@ class WorkoutTrackingService : Service(), KoinComponent {
         is TrackerState.Active -> listOf(
             workout.clientId,
             workout.status,
+            workout.isTimerRunning,
             workout.steps?.div(STEP_BUCKET),
             workout.distanceM?.div(DISTANCE_BUCKET_M)?.toInt(),
             workout.activeKcal.toInt()
@@ -183,6 +217,9 @@ class WorkoutTrackingService : Service(), KoinComponent {
         private const val STEP_BUCKET = 10L
         private const val DISTANCE_BUCKET_M = 10.0
         private val IDLE_GRACE = 5.seconds
+        private const val NO_REPEAT = -1
+        private val MOVING_PATTERN = longArrayOf(0, 70)
+        private val STOPPED_PATTERN = longArrayOf(0, 60, 90, 60)
 
         fun foregroundServiceTypes(context: Context): Int? {
             fun granted(permission: String) =

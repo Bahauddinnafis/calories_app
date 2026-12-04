@@ -1,6 +1,7 @@
 package com.nafis.calories.data.workout
 
 import com.nafis.calories.domain.model.SpeedFormula
+import com.nafis.calories.domain.model.SpeedMet
 import com.nafis.calories.domain.model.SpeedRange
 import com.nafis.calories.domain.model.WorkoutTracking
 import kotlinx.coroutines.test.runTest
@@ -28,6 +29,15 @@ class BundledWorkoutCatalogTest {
     }
 
     @Test
+    fun speedMetsAreParsedAndInvalidTablesDropped() = runTest {
+        val catalog = catalog(SPEED_CATALOG)
+
+        assertEquals(listOf(SpeedMet(2.4, 2.3), SpeedMet(5.0, 3.8)), catalog.find("walking")?.speedMets)
+        assertTrue(catalog.find("treadmill")?.acceptsManualDistance == true)
+        assertTrue(catalog.find("cycling")?.speedMets.orEmpty().isEmpty())
+    }
+
+    @Test
     fun invalidItemsAreSkipped() = runTest {
         val keys = catalog(VALID_CATALOG).catalog().types.map { it.key }
 
@@ -43,6 +53,16 @@ class BundledWorkoutCatalogTest {
     }
 
     private companion object {
+        const val SPEED_CATALOG = """
+            {
+              "version": "compendium-2024.2",
+              "items": [
+                { "key": "walking", "name": "Jalan Kaki", "tracking": "steps_gps", "met": 3.8, "speed_mets": [[2.4, 2.3], [5.0, 3.8]] },
+                { "key": "treadmill", "name": "Treadmill", "tracking": "steps", "met": 3.8, "speed_mets": [[2.4, 2.3]] },
+                { "key": "cycling", "name": "Bersepeda", "tracking": "gps", "met": 7.0, "speed_mets": [[15.1, 5.8], [8.9, 3.5]] }
+              ]
+            }
+        """
         const val VALID_CATALOG = """
             {
               "version": "compendium-2024.1",

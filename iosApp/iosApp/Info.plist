@@ -28,6 +28,19 @@
 	<string>$(BACKEND_BASE_URL)</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Calories memakai kamera untuk memotret makanan Anda, lalu menghitung kalori dan kandungan gizinya. Foto hanya dipakai untuk analisis.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Calories memakai data gerak untuk menghitung langkah dan mendeteksi saat Anda mulai atau berhenti bergerak selama sesi olahraga.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Calories memakai lokasi untuk mengukur jarak dan kecepatan selama sesi olahraga di luar ruangan. Rute tidak disimpan atau dikirim ke server.</string>
+	<key>NSLocationTemporaryUsageDescriptionDictionary</key>
+	<dict>
+		<key>WorkoutTracking</key>
+		<string>Lokasi akurat dibutuhkan untuk mengukur jarak dan kecepatan olahraga dengan tepat.</string>
+	</dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

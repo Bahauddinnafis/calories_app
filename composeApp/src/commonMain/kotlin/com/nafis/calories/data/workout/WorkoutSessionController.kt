@@ -80,7 +80,7 @@ class WorkoutSessionController(
                 session.value = started
                 persist(started, now)
                 publish(now)
-                beginTracking(type)
+                beginTracking(type, started.startedAtMs)
             }
         }
     }
@@ -89,10 +89,12 @@ class WorkoutSessionController(
 
     override fun resume() = mutate { state, now -> WorkoutSessionEngine.resume(state, now) }
 
-    override suspend fun stop(): FinishResult = mutex.withLock {
+    override suspend fun stop(manualDistanceM: Double?): FinishResult = mutex.withLock {
         val current = session.value ?: return@withLock FinishResult.Failed("Tidak ada sesi olahraga yang berjalan.")
         val type = activeType ?: return@withLock FinishResult.Failed("Jenis olahraga tidak dikenali.")
-        val result = finishWorkout(WorkoutSessionEngine.recording(current, type, nowMs()))
+        val now = nowMs()
+        val endAt = WorkoutSessionEngine.autoEndAt(current, now) ?: now
+        val result = finishWorkout(WorkoutSessionEngine.recording(current, type, endAt).withManualDistance(manualDistanceM))
         if (result is FinishResult.Saved) endSession()
         result
     }
@@ -102,7 +104,13 @@ class WorkoutSessionController(
     }
 
     override fun onAppForeground() {
-        if (session.value != null) launcher.start()
+        val type = activeType ?: return
+        if (session.value == null) return
+        if (trackingJob == null) {
+            scope.launch { tick() }
+            return
+        }
+        launcher.start(type.tracking.usesGps)
     }
 
     override fun acknowledgeAutoEnded() {
@@ -123,7 +131,7 @@ class WorkoutSessionController(
     }
 
     private suspend fun restore() = mutex.withLock {
-        val stored = store.load() ?: return@withLock
+        val stored = store.load()?.copy(catalogVersion = catalog.catalog().version) ?: return@withLock
         val type = catalog.find(stored.typeKey)
         if (type == null) {
             log.w { "Stored workout type '${stored.typeKey}' is no longer in the catalog; discarding" }
@@ -131,27 +139,28 @@ class WorkoutSessionController(
             return@withLock
         }
         val now = nowMs()
+        activeType = type
         val endAt = WorkoutSessionEngine.autoEndAt(stored, now)
         if (endAt != null) {
-            activeType = type
+            session.value = stored
+            publish(now)
             finishAutomatically(stored, type, endAt)
             return@withLock
         }
         val restored = WorkoutSessionEngine.restore(stored, now)
-        activeType = type
         session.value = restored
         persist(restored, now)
         publish(now)
-        beginTracking(type)
+        beginTracking(type, restored.startedAtMs)
         log.i { "Workout session restored" }
     }
 
-    private fun beginTracking(type: WorkoutType) {
+    private fun beginTracking(type: WorkoutType, startedAtMs: Long) {
         trackingJob?.cancel()
         trackingJob = scope.launch {
             if (type.tracking.usesSteps) {
                 launch {
-                    sensors.stepCounts().collect { reading ->
+                    sensors.stepCounts(startedAtMs).collect { reading ->
                         val atMs = minOf(reading.timeMs, nowMs())
                         session.update { it?.let { state -> WorkoutSessionEngine.onStepCounter(state, reading.count, atMs) } }
                     }
@@ -169,7 +178,7 @@ class WorkoutSessionController(
                 tick()
             }
         }
-        launcher.start()
+        launcher.start(type.tracking.usesGps)
     }
 
     private suspend fun tick() = mutex.withLock {
@@ -188,8 +197,13 @@ class WorkoutSessionController(
 
     private suspend fun finishAutomatically(state: WorkoutSessionState, type: WorkoutType, endAtMs: Long) {
         val result = finishWorkout(WorkoutSessionEngine.recording(state, type, endAtMs))
-        endSession()
         _autoEnded.value = result
+        if (result is FinishResult.Failed) {
+            suspendTracking()
+            log.w { "Automatic finish failed; session kept for retry" }
+            return
+        }
+        endSession()
         log.i { "Workout session ended automatically: ${result::class.simpleName}" }
     }
 
@@ -211,8 +225,7 @@ class WorkoutSessionController(
             _state.value = TrackerState.Idle
             return
         }
-        val shownAtMs = WorkoutSessionEngine.displayTimeMs(current, nowMs)
-        val metrics = WorkoutSessionEngine.metrics(current, type, shownAtMs)
+        val metrics = WorkoutSessionEngine.metrics(current, type, nowMs)
         val weightKg = profileRepository.profile.value?.weightKg ?: 0.0
         _state.value = TrackerState.Active(
             ActiveWorkout(
@@ -220,7 +233,9 @@ class WorkoutSessionController(
                 type = type,
                 startedAt = current.startedAtMs,
                 status = current.status,
-                activeDurationS = WorkoutSessionEngine.activeMs(current, shownAtMs) / MS_PER_SECOND,
+                hasMoved = current.firstMovementMs != null,
+                durationS = WorkoutSessionEngine.durationMs(current, nowMs) / MS_PER_SECOND,
+                activeDurationS = metrics.activeDurationS,
                 steps = if (type.tracking.usesSteps) WorkoutSessionEngine.steps(current) else null,
                 distanceM = if (type.tracking.usesGps) current.track.distanceM else null,
                 currentSpeedKmh = if (type.tracking.usesGps) GpsTrackAccumulator.currentSpeedKmh(current.track, nowMs) else null,
@@ -235,13 +250,17 @@ class WorkoutSessionController(
         lastPersistedMs = nowMs
     }
 
-    private fun endSession() {
+    private fun suspendTracking() {
         trackingJob?.cancel()
         trackingJob = null
+        launcher.stop()
+    }
+
+    private fun endSession() {
+        suspendTracking()
         session.value = null
         activeType = null
         store.clear()
-        launcher.stop()
         _state.value = TrackerState.Idle
     }
 

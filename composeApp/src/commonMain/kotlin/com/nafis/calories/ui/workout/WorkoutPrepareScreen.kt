@@ -28,17 +28,19 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nafis.calories.domain.model.GpsSignal
 import com.nafis.calories.domain.model.WorkoutType
 import com.nafis.calories.ui.components.PrimaryButton
+import com.nafis.calories.ui.platform.BatteryOptimizationState
 import com.nafis.calories.ui.platform.WorkoutPermissionState
 import com.nafis.calories.ui.theme.Primary
+import com.nafis.calories.ui.theme.PrimaryAccent
 import com.nafis.calories.ui.theme.Spacing
 
 @Composable
@@ -46,6 +48,7 @@ fun WorkoutPrepareScreen(
     type: WorkoutType,
     permission: WorkoutPermissionState,
     gpsSignal: GpsSignal?,
+    batteryOptimization: BatteryOptimizationState,
     startBlockedReason: String?,
     onStart: () -> Unit,
     onBack: () -> Unit
@@ -88,15 +91,22 @@ fun WorkoutPrepareScreen(
 
             InfoCard(title = "Yang dicatat") {
                 if (usesSteps || usesGps) {
-                    Bullet("Durasi aktif hanya berjalan saat kamu bergerak. Saat diam, sesi otomatis menunggu dan kalori tidak bertambah")
+                    Bullet("Durasi mulai berjalan saat kamu menekan Mulai. Kalori baru dihitung saat kamu mulai bergerak")
+                    Bullet("Saat kamu berhenti di tengah sesi, durasi dan kalori otomatis berhenti dan lanjut lagi saat kamu bergerak (HP bergetar singkat)")
                 } else {
                     Bullet("Durasi aktif (waktu jeda tidak dihitung). Gerakan aktivitas ini tidak bisa diukur HP, jadi kalori dihitung dari durasi")
                 }
                 if (usesSteps) Bullet("Jumlah langkah dari sensor langkah HP")
                 if (usesGps) Bullet("Jarak dan kecepatan dari GPS, sebaiknya di area terbuka")
+                if (type.acceptsManualDistance) Bullet("Saat selesai, isi jarak dari layar treadmill agar kalori mengikuti kecepatanmu")
                 Bullet(
-                    "Perkiraan kalori aktif dengan MET ${type.met}" +
-                        (type.compendiumCode?.let { " (Compendium 2024, kode $it)" } ?: "")
+                    if (type.speedMets.isNotEmpty()) {
+                        "Perkiraan kalori aktif dengan MET sesuai kecepatanmu (Compendium 2024). " +
+                            "Jika kecepatan tidak terukur, dipakai MET rata-rata ${type.met}"
+                    } else {
+                        "Perkiraan kalori aktif dengan MET ${type.met}" +
+                            (type.compendiumCode?.let { " (Compendium 2024, kode $it)" } ?: "")
+                    }
                 )
             }
             Spacer(modifier = Modifier.height(12.dp))
@@ -126,6 +136,22 @@ fun WorkoutPrepareScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedButton(onClick = permission::request) {
                         Text(if (permission.isPermanentlyDenied) "Buka Pengaturan" else "Berikan Izin")
+                    }
+                }
+            }
+
+            if (batteryOptimization.shouldSuggest) {
+                Spacer(modifier = Modifier.height(12.dp))
+                InfoCard(title = "Agar sesi tidak terputus") {
+                    Text(
+                        text = "Beberapa HP (misalnya Samsung, Xiaomi, Oppo, Vivo) bisa menghentikan aplikasi saat layar mati. " +
+                            "Izinkan Calories berjalan tanpa pembatasan baterai.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = batteryOptimization::openSettings) { Text("Buka Pengaturan") }
+                        TextButton(onClick = batteryOptimization::dismiss) { Text("Nanti") }
                     }
                 }
             }
@@ -196,7 +222,7 @@ private fun PermissionRow(granted: Boolean, title: String, reason: String) {
         Icon(
             imageVector = if (granted) Icons.Filled.CheckCircle else Icons.Outlined.Info,
             contentDescription = if (granted) "Diizinkan" else "Belum diizinkan",
-            tint = if (granted) Primary else Color(0xFFF59E0B),
+            tint = if (granted) Primary else PrimaryAccent,
             modifier = Modifier
                 .padding(top = 2.dp)
                 .size(18.dp)

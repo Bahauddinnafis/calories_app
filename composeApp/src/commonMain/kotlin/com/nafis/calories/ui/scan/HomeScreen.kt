@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,8 +27,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -78,6 +82,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -85,12 +90,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nafis.calories.domain.model.DailyInsight
 import com.nafis.calories.domain.model.MealEntry
 import com.nafis.calories.domain.model.MealRecommendation
+import com.nafis.calories.domain.model.SugarDayStatus
+import com.nafis.calories.domain.model.SugarGuidance
 import com.nafis.calories.domain.model.PackagedProduct
 import com.nafis.calories.domain.model.ActiveWorkout
 import com.nafis.calories.domain.model.WorkoutDaySummary
 import com.nafis.calories.ui.workout.WorkoutTodayCard
 import com.nafis.calories.domain.model.formatKcalInt
 import com.nafis.calories.ui.components.AnalysisStateLabel
+import com.nafis.calories.ui.components.MealThumbnail
+import com.nafis.calories.utils.NutritionFormatter
 import com.nafis.calories.ui.theme.CarbBgColor
 import com.nafis.calories.ui.theme.CarbColor
 import com.nafis.calories.ui.theme.FatColor
@@ -335,6 +344,25 @@ fun HomeScreen(
                             modifier = Modifier.weight(1f)
                         )
                     }
+
+                    if (today.freeSugarsKnownCount > 0) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        FreeSugarsToday(
+                            freeSugarsG = today.freeSugarsG,
+                            idealG = targets.sugarIdealG,
+                            limitG = targets.sugarLimitG,
+                            knownCount = today.freeSugarsKnownCount,
+                            entryCount = today.entries.size
+                        )
+                    }
+                    if (today.sugarKnownCount > 0) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        SugarTodayRow(
+                            sugarG = today.sugarG,
+                            knownCount = today.sugarKnownCount,
+                            entryCount = today.entries.size
+                        )
+                    }
                 }
             }
 
@@ -460,41 +488,37 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    if (today.entries.isEmpty()) {
-                        Text(
-                            text = "Belum ada makanan yang dicatat hari ini.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 12.dp)
-                        )
-                    } else {
-                        today.entries.forEachIndexed { index, item ->
-                            IntakeRow(entry = item, onClick = { openEntry(item) })
-
-                            if (index < today.entries.size - 1) {
-                                Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFF1F5F9)))
-                            }
-                        }
-                    }
+            if (today.entries.isEmpty()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Text(
+                        text = "Belum ada asupan yang dicatat hari ini.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 28.dp)
+                    )
                 }
+            } else {
+                IntakeCarousel(
+                    entries = today.entries,
+                    onOpen = ::openEntry,
+                    onOpenHistory = onOpenHistory
+                )
             }
 
-            Spacer(modifier = Modifier.height(104.dp))
+            Spacer(modifier = Modifier.height(Spacing.screenBottom))
         }
 
-        // Sits above the bottom navigation bar so it never overlaps the Scan FAB.
+        // Sits just above the Scaffold bottom bar (paddingValues already clears CaloriesBottomBar).
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 84.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
         )
     }
 
@@ -516,45 +540,234 @@ fun HomeScreen(
 }
 
 @Composable
-private fun IntakeRow(entry: MealEntry, onClick: () -> Unit) {
+private fun FreeSugarsToday(
+    freeSugarsG: Double,
+    idealG: Double,
+    limitG: Double,
+    knownCount: Int,
+    entryCount: Int
+) {
+    val isPartial = knownCount < entryCount
+    val status = SugarGuidance.dayStatus(freeSugarsG, idealG, limitG)
+    val color = when (status) {
+        SugarDayStatus.WITHIN_IDEAL -> SugarOkColor
+        SugarDayStatus.NEAR_LIMIT -> SugarWarnColor
+        SugarDayStatus.OVER_LIMIT -> SugarHighColor
+    }
+    val progress = (SugarGuidance.shareOfLimit(freeSugarsG, limitG).toFloat()).coerceIn(0f, 1f)
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress,
+        animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
+        label = "free_sugars_progress"
+    )
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Gula bebas hari ini",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 11.sp
+            )
+            Text(
+                text = "${NutritionFormatter.formatMacro(freeSugarsG)} / ${NutritionFormatter.formatMacro(limitG)} g",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = color,
+                fontSize = 12.sp
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(animatedProgress)
+                    .fillMaxHeight()
+                    .clip(CircleShape)
+                    .background(color)
+            )
+        }
+        Spacer(modifier = Modifier.height(5.dp))
+        Text(
+            text = when {
+                status == SugarDayStatus.OVER_LIMIT -> "${status.label}: ${status.message}"
+                isPartial -> "Perkiraan dari $knownCount dari $entryCount catatan; jumlah sebenarnya bisa lebih tinggi."
+                else -> "${status.label}: ${status.message}"
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = if (status == SugarDayStatus.OVER_LIMIT) color else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 10.sp
+        )
+        Text(
+            text = "Ideal ≤ ${NutritionFormatter.formatMacro(idealG)} g, batas ${NutritionFormatter.formatMacro(limitG)} g " +
+                "(WHO/Kemenkes). Panduan umum, bukan saran medis.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 10.sp
+        )
+    }
+}
+
+@Composable
+private fun SugarTodayRow(sugarG: Double, knownCount: Int, entryCount: Int) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = entry.mealName,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            val totalKcal = entry.totalEnergyKcal
-            val eatenKcal = entry.energyKcal
-            val time = DateFormat.time(entry.timestamp)
-            Text(
-                text = if (totalKcal != null && eatenKcal != null && totalKcal - eatenKcal > 50) {
-                    "$time • Porsi individu (dari total ${totalKcal.formatKcalInt()} kkal foto)"
-                } else {
-                    "$time • P ${entry.proteinG.formatKcalInt()}g • " +
-                        "K ${entry.carbohydrateG.formatKcalInt()}g • L ${entry.fatG.formatKcalInt()}g"
-                },
+                text = "Gula total hari ini",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 11.sp
             )
-            AnalysisStateLabel(entry.analysisState, modifier = Modifier.padding(top = 4.dp))
+            if (knownCount < entryCount) {
+                Text(
+                    text = "Dari $knownCount dari $entryCount catatan yang punya data gula",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 10.sp
+                )
+            }
         }
         Text(
-            text = "${entry.energyKcal.formatKcalInt()} kkal",
-            style = MaterialTheme.typography.titleSmall,
+            text = NutritionFormatter.formatSugarSdmEquivalent(sugarG),
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
+            color = MaterialTheme.colorScheme.onSurface,
+            fontSize = 12.sp
         )
     }
 }
+
+@Composable
+private fun IntakeCarousel(
+    entries: List<MealEntry>,
+    onOpen: (MealEntry) -> Unit,
+    onOpenHistory: () -> Unit
+) {
+    val listState = rememberLazyListState()
+    val shown = entries.take(CAROUSEL_LIMIT)
+    LazyRow(
+        state = listState,
+        flingBehavior = rememberSnapFlingBehavior(listState),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(bottom = 4.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        items(shown, key = { it.id }) { entry ->
+            IntakeCard(entry = entry, onClick = { onOpen(entry) })
+        }
+        if (entries.size > CAROUSEL_LIMIT) {
+            item(key = "see_all") { SeeAllCard(remaining = entries.size - CAROUSEL_LIMIT, onClick = onOpenHistory) }
+        }
+    }
+}
+
+@Composable
+private fun IntakeCard(entry: MealEntry, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier
+            .width(CAROUSEL_CARD_WIDTH)
+            .height(CAROUSEL_CARD_HEIGHT)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 1.dp
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            MealThumbnail(
+                entry = entry,
+                iconSize = 32.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(CAROUSEL_THUMBNAIL_HEIGHT)
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                Text(
+                    text = entry.mealName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "${entry.energyKcal.formatKcalInt()} kkal • ${DateFormat.time(entry.timestamp)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                entry.sugarG?.let { sugar ->
+                    Text(
+                        text = "Gula ${NutritionFormatter.formatMacro(sugar)} g",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                AnalysisStateLabel(entry.analysisState)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeeAllCard(remaining: Int, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier
+            .width(CAROUSEL_CARD_WIDTH)
+            .height(CAROUSEL_CARD_HEIGHT)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.primaryContainer
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "+$remaining lainnya\nLihat semua →",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = Primary,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+private const val CAROUSEL_LIMIT = 10
+private val SugarOkColor = Color(0xFF16A34A)
+private val SugarWarnColor = Color(0xFFD97706)
+private val SugarHighColor = Color(0xFFDC2626)
+private val CAROUSEL_CARD_WIDTH = 160.dp
+private val CAROUSEL_THUMBNAIL_HEIGHT = 108.dp
+private val CAROUSEL_CARD_HEIGHT = 216.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -718,7 +931,7 @@ private fun PackagedProductRow(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Row(
             modifier = Modifier.padding(12.dp),
@@ -858,7 +1071,9 @@ private fun QuickActionBar(
     onQuickLog: () -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         QuickActionTile(
@@ -868,7 +1083,9 @@ private fun QuickActionBar(
             iconTint = CarbColor,
             iconBackground = CarbBgColor,
             onClick = onSearchPackaged,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
         )
         QuickActionTile(
             title = "Catat Ulang",
@@ -877,7 +1094,9 @@ private fun QuickActionBar(
             iconTint = Primary,
             iconBackground = MaterialTheme.colorScheme.primaryContainer,
             onClick = onQuickLog,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
         )
     }
 }
@@ -1067,7 +1286,9 @@ private fun MealRecommendationTile(
                     text = recommendation.title,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
@@ -1077,24 +1298,36 @@ private fun MealRecommendationTile(
                         recommendation.category
                     ).joinToString(" • "),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 recommendation.reason?.let { reason ->
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = reason,
                         style = MaterialTheme.typography.labelSmall,
-                        color = Primary
+                        color = Primary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
-            Icon(
-                imageVector = Icons.Default.Add,
-                contentDescription = "Tambah",
-                tint = Color(0xFF94A3B8),
-                modifier = Modifier.size(20.dp)
-            )
+            Surface(
+                modifier = Modifier.size(32.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Tambah",
+                        tint = Primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
         }
     }
 }

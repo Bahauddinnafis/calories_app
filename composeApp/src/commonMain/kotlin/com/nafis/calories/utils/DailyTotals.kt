@@ -22,6 +22,12 @@ object DailyTotals {
             .atStartOfDayIn(timeZone)
             .toEpochMilliseconds()
 
+    fun startOfNextDay(timestamp: Long, timeZone: TimeZone = TimeZone.currentSystemDefault()): Long =
+        Instant.fromEpochMilliseconds(timestamp).toLocalDateTime(timeZone).date
+            .plus(DatePeriod(days = 1))
+            .atStartOfDayIn(timeZone)
+            .toEpochMilliseconds()
+
     fun lastDays(
         entries: List<Pair<Long, Double>>,
         days: Int = 7,

@@ -325,7 +325,7 @@ fun TargetScreen(
             icon = Icons.Outlined.Edit
         )
 
-        Spacer(modifier = Modifier.height(100.dp))
+        Spacer(modifier = Modifier.height(Spacing.screenBottom))
     }
 }
 

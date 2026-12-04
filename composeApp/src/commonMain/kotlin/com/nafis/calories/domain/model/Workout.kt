@@ -1,5 +1,8 @@
 package com.nafis.calories.domain.model
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
 enum class WorkoutTracking(val key: String, val usesSteps: Boolean, val usesGps: Boolean) {
     STEPS_GPS("steps_gps", usesSteps = true, usesGps = true),
     GPS("gps", usesSteps = false, usesGps = true),
@@ -26,6 +29,7 @@ enum class MetricSource(val key: String) {
     PEDOMETER("pedometer"),
     GPS("gps"),
     ESTIMATED("estimated"),
+    MANUAL("manual"),
     NONE("none");
 
     companion object {
@@ -35,6 +39,8 @@ enum class MetricSource(val key: String) {
 
 data class SpeedRange(val minKmh: Double, val maxKmh: Double)
 
+data class SpeedMet(val kmh: Double, val met: Double)
+
 data class WorkoutType(
     val key: String,
     val name: String,
@@ -43,8 +49,12 @@ data class WorkoutType(
     val speedFormula: SpeedFormula = SpeedFormula.NONE,
     val validSpeed: SpeedRange? = null,
     val speedLimitKmh: Double? = null,
-    val compendiumCode: String? = null
-)
+    val compendiumCode: String? = null,
+    val speedMets: List<SpeedMet> = emptyList()
+) {
+    val acceptsManualDistance: Boolean
+        get() = tracking == WorkoutTracking.STEPS && speedMets.isNotEmpty()
+}
 
 data class WorkoutCatalog(
     val version: String,
@@ -86,8 +96,34 @@ data class WorkoutSession(
     val metUsed: Double,
     val activeKcal: Double,
     val calcVersion: String,
-    val catalogVersion: String
-)
+    val catalogVersion: String,
+    val pauses: List<PauseEvent> = emptyList()
+) {
+    val beforeMovingS: Long get() = pauses.secondsOf(PauseKind.BEFORE_MOVING)
+    val afterMovingS: Long get() = pauses.secondsOf(PauseKind.AFTER_MOVING)
+    val midSessionPauses: List<PauseEvent> get() = pauses.filter { it.kind.isMidSession }
+    val midSessionPauseS: Long get() = midSessionPauses.sumOf { it.durationS }
+    val displayDurationS: Long get() = metrics.activeDurationS + beforeMovingS
+}
+
+@Serializable
+enum class PauseKind(val isMidSession: Boolean) {
+    @SerialName("before_moving") BEFORE_MOVING(isMidSession = false),
+    @SerialName("auto") AUTO(isMidSession = true),
+    @SerialName("manual") MANUAL(isMidSession = true),
+    @SerialName("after_moving") AFTER_MOVING(isMidSession = false)
+}
+
+@Serializable
+data class PauseEvent(
+    @SerialName("start") val startMs: Long,
+    @SerialName("end") val endMs: Long,
+    @SerialName("kind") val kind: PauseKind
+) {
+    val durationS: Long get() = ((endMs - startMs) / 1000).coerceAtLeast(0)
+}
+
+private fun List<PauseEvent>.secondsOf(kind: PauseKind): Long = filter { it.kind == kind }.sumOf { it.durationS }
 
 data class WorkoutDaySummary(
     val burnedKcal: Double = 0.0,

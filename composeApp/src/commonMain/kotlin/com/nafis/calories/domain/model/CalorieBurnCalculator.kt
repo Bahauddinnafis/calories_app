@@ -4,21 +4,16 @@ import kotlin.math.roundToLong
 
 object CalorieBurnCalculator {
 
-    const val CALC_VERSION = "met_v1"
+    const val CALC_VERSION = "met_v2"
     const val MIN_GPS_COVERAGE = 0.8
 
     private const val RESTING_MET = 1.0
-    private const val OXYGEN_PER_MET = 3.5
-    private const val WALKING_OXYGEN_PER_SPEED = 0.1
-    private const val RUNNING_OXYGEN_PER_SPEED = 0.2
     private const val SECONDS_PER_HOUR = 3600.0
-    private const val SECONDS_PER_MINUTE = 60.0
-    private const val METERS_PER_KM = 1000.0
-    private const val MINUTES_PER_HOUR = 60.0
+    private const val MPS_TO_KMH = 3.6
 
     fun estimate(type: WorkoutType, metrics: WorkoutMetrics, weightKg: Double): CalorieEstimate {
-        val speed = gpsSpeedMetersPerMinute(type, metrics)
-        val met = speed?.let { speedBasedMet(type.speedFormula, it) } ?: type.met
+        val speed = speedKmh(metrics)?.takeIf { type.speedMets.isNotEmpty() }
+        val met = speed?.let { metAtSpeed(type, it) } ?: type.met
         val activeHours = metrics.activeDurationS.coerceAtLeast(0) / SECONDS_PER_HOUR
         val activeKcal = (met - RESTING_MET).coerceAtLeast(0.0) * weightKg.coerceAtLeast(0.0) * activeHours
         return CalorieEstimate(
@@ -37,25 +32,30 @@ object CalorieBurnCalculator {
             covered >= metrics.activeDurationS * MIN_GPS_COVERAGE
     }
 
-    private fun gpsSpeedMetersPerMinute(type: WorkoutType, metrics: WorkoutMetrics): Double? {
-        if (type.speedFormula == SpeedFormula.NONE || !hasReliableGps(metrics)) return null
+    fun speedKmh(metrics: WorkoutMetrics): Double? {
         val distance = metrics.distanceM ?: return null
-        val coveredMinutes = (metrics.gpsCoveredS ?: return null) / SECONDS_PER_MINUTE
-        val speed = distance.coerceAtLeast(0.0) / coveredMinutes
-        val maxSpeed = type.validSpeed?.maxKmh?.let(::kmhToMetersPerMinute) ?: return speed
-        return speed.coerceAtMost(maxSpeed)
-    }
-
-    private fun speedBasedMet(formula: SpeedFormula, metersPerMinute: Double): Double? {
-        val oxygenPerSpeed = when (formula) {
-            SpeedFormula.WALKING -> WALKING_OXYGEN_PER_SPEED
-            SpeedFormula.RUNNING -> RUNNING_OXYGEN_PER_SPEED
-            SpeedFormula.NONE -> return null
+        return when (metrics.distanceSource) {
+            MetricSource.GPS ->
+                if (hasReliableGps(metrics)) distance.coerceAtLeast(0.0) * MPS_TO_KMH / (metrics.gpsCoveredS ?: return null) else null
+            MetricSource.MANUAL ->
+                if (distance > 0 && metrics.activeDurationS > 0) distance * MPS_TO_KMH / metrics.activeDurationS else null
+            else -> null
         }
-        return (oxygenPerSpeed * metersPerMinute + OXYGEN_PER_MET) / OXYGEN_PER_MET
     }
 
-    private fun kmhToMetersPerMinute(kmh: Double): Double = kmh * METERS_PER_KM / MINUTES_PER_HOUR
+    private fun metAtSpeed(type: WorkoutType, speedKmh: Double): Double {
+        val speed = type.validSpeed?.let { speedKmh.coerceAtMost(it.maxKmh) } ?: speedKmh
+        var previousSpeed = 0.0
+        var previousMet = RESTING_MET
+        for (point in type.speedMets) {
+            if (speed <= point.kmh) {
+                return previousMet + (speed - previousSpeed) / (point.kmh - previousSpeed) * (point.met - previousMet)
+            }
+            previousSpeed = point.kmh
+            previousMet = point.met
+        }
+        return previousMet
+    }
 
     private fun Double.roundTo(decimals: Int): Double {
         var factor = 1.0

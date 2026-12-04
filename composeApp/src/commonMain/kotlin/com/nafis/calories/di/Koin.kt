@@ -27,6 +27,10 @@ import com.nafis.calories.data.sync.CloudSyncManager
 import com.nafis.calories.data.sync.OfflineReanalyzer
 import com.nafis.calories.data.sync.PendingDeletionStore
 import com.nafis.calories.data.sync.SyncTrigger
+import com.nafis.calories.data.sync.WorkoutSyncEvents
+import com.nafis.calories.data.sync.WorkoutSyncer
+import com.nafis.calories.data.repository.WorkoutRecommendationRepositoryImpl
+import com.nafis.calories.domain.repository.WorkoutRecommendationRepository
 import com.nafis.calories.domain.repository.FoodAnalysisRepository
 import com.nafis.calories.domain.repository.InsightRepository
 import com.nafis.calories.domain.repository.MealRecommendationRepository
@@ -51,6 +55,8 @@ import com.nafis.calories.ui.scan.HomeViewModel
 import com.nafis.calories.resources.Res
 import com.nafis.calories.ui.scan.ScanViewModel
 import com.nafis.calories.ui.workout.WorkoutViewModel
+import com.nafis.calories.utils.ClockDayStartSource
+import com.nafis.calories.utils.DayStartSource
 import org.koin.core.module.dsl.factoryOf
 import org.koin.core.context.startKoin
 import org.koin.core.module.Module
@@ -73,6 +79,7 @@ fun initKoin(config: AppConfig, appDeclaration: KoinAppDeclaration = {}) {
 private fun coreModule(config: AppConfig) = module {
     single { config }
     single<Clock> { Clock.System }
+    single<DayStartSource> { ClockDayStartSource(get()) }
     singleOf(::SessionStore)
     single { HttpClientFactory.create(engine = get(), config = get(), sessionStore = get()) }
     singleOf(::CaloriesApi)
@@ -93,6 +100,7 @@ private val dataModule = module {
     singleOf(::InsightRepositoryImpl) { bind<InsightRepository>() }
     singleOf(::PendingScanRepositoryImpl) { bind<PendingScanRepository>() }
     singleOf(::WorkoutRepositoryImpl) { bind<WorkoutRepository>() }
+    singleOf(::WorkoutRecommendationRepositoryImpl) { bind<WorkoutRecommendationRepository>() }
     single<WorkoutCatalogRepository> { BundledWorkoutCatalog { Res.readBytes(WORKOUT_CATALOG_PATH) } }
     singleOf(::ActiveWorkoutStore)
     single<WorkoutTracker> {
@@ -123,6 +131,8 @@ private val syncModule = module {
     singleOf(::SyncTrigger)
     singleOf(::PendingDeletionStore)
     singleOf(::OfflineReanalyzer)
+    singleOf(::WorkoutSyncEvents)
+    singleOf(::WorkoutSyncer)
     singleOf(::CloudSyncManager)
 }
 

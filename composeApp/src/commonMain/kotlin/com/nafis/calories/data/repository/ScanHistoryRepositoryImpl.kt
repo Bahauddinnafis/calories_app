@@ -113,7 +113,12 @@ class ScanHistoryRepositoryImpl(
     ): ScanHistoryEntity = HistoryMapper.toEntity(scanResult, imagePath, source.key, referenceId, updatedAt = now())
 
     private fun Flow<List<ScanHistoryEntity>>.toEntries(): Flow<List<MealEntry>> =
-        map { rows -> rows.map(HistoryMapper::toEntry) }
+        map { rows ->
+            rows.map { row ->
+                val entry = HistoryMapper.toEntry(row)
+                entry.copy(imageFile = entry.imagePath?.let(imageStore::absolutePath))
+            }
+        }
 
     private fun now(): Long = clock.now().toEpochMilliseconds()
 }

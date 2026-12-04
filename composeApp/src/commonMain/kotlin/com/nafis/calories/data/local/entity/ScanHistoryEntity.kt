@@ -55,7 +55,9 @@ data class ScanHistoryEntity(
     val analysisState: String = AnalysisState.SERVER.key,
     @ColumnInfo(defaultValue = "0")
     val analysisAttempts: Int = 0,
-    val hydrationMl: Double? = null
+    val hydrationMl: Double? = null,
+    val totalFreeSugarsG: Double? = null,
+    val freeSugarsSource: String? = null
 ) {
     val resolvedLogSource: String
         get() = logSource ?: when {
@@ -87,6 +89,8 @@ data class ScanHistoryEntity(
     val consumedProteinG: Double? get() = totalProteinG?.times(consumedFactor)
     val consumedCarbohydrateG: Double? get() = totalCarbohydrateG?.times(consumedFactor)
     val consumedFatG: Double? get() = totalFatG?.times(consumedFactor)
+    val consumedSugarG: Double? get() = totalSugarG?.times(consumedFactor)
+    val consumedFreeSugarsG: Double? get() = totalFreeSugarsG?.times(consumedFactor)
     val consumedHydrationMl: Double?
         get() = HydrationRules.resolveMl(hydrationMl, mealName, servingWeightG, totalEnergyKcal)?.times(consumedFactor)
 }
@@ -110,5 +114,7 @@ data class IngredientSnapshot(
     val calciumMg: Double?,
     val ironMg: Double?,
     val sourceName: String?,
-    val sourceVersion: String?
+    val sourceVersion: String?,
+    val freeSugarsG: Double? = null,
+    val freeSugarsSource: String? = null
 )

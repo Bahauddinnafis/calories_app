@@ -1,6 +1,7 @@
 package com.nafis.calories.data.workout
 
 import com.nafis.calories.domain.model.SpeedFormula
+import com.nafis.calories.domain.model.SpeedMet
 import com.nafis.calories.domain.model.SpeedRange
 import com.nafis.calories.domain.model.WorkoutTracking
 import com.nafis.calories.domain.model.WorkoutType
@@ -22,7 +23,8 @@ data class WorkoutTypeDto(
     @SerialName("met") val met: Double,
     @SerialName("valid_speed_kmh") val validSpeedKmh: SpeedRangeDto? = null,
     @SerialName("speed_limit_kmh") val speedLimitKmh: Double? = null,
-    @SerialName("compendium_code") val compendiumCode: String? = null
+    @SerialName("compendium_code") val compendiumCode: String? = null,
+    @SerialName("speed_mets") val speedMets: List<List<Double>>? = null
 ) {
 
     fun toDomain(): WorkoutType? {
@@ -36,8 +38,19 @@ data class WorkoutTypeDto(
             speedFormula = SpeedFormula.fromKey(speedFormula),
             validSpeed = validSpeedKmh?.toDomain(),
             speedLimitKmh = speedLimitKmh?.takeIf { it > 0.0 },
-            compendiumCode = compendiumCode
+            compendiumCode = compendiumCode,
+            speedMets = speedMetsOrEmpty()
         )
+    }
+
+    private fun speedMetsOrEmpty(): List<SpeedMet> {
+        val points = speedMets.orEmpty().map { pair ->
+            if (pair.size != 2) return emptyList()
+            SpeedMet(kmh = pair[0], met = pair[1])
+        }
+        val ascending = points.zipWithNext().all { (a, b) -> b.kmh > a.kmh }
+        val valid = points.all { it.kmh > 0.0 && it.met >= MIN_MET }
+        return if (ascending && valid) points else emptyList()
     }
 
     private companion object {

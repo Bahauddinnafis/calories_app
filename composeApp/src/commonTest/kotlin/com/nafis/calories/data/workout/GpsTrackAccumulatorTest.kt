@@ -5,6 +5,7 @@ import com.nafis.calories.domain.model.LocationFix
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class GpsTrackAccumulatorTest {
 
@@ -25,6 +26,13 @@ class GpsTrackAccumulatorTest {
         assertEquals(120.0, state.distanceM, 0.01)
         assertEquals(60_000L, state.coveredMs)
         assertEquals(7.2, state.peakSpeedKmh!!, 0.01)
+    }
+
+    @Test
+    fun singleNoisyFixDoesNotInflatePeakSpeed() {
+        val state = track((0L..40L).map { fix(it, northM = it * 1.4 + if (it == 30L) 3.0 else 0.0) })
+
+        assertTrue(state.peakSpeedKmh!! < 7.0)
     }
 
     @Test

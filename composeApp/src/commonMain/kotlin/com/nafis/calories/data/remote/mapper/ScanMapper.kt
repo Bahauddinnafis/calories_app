@@ -93,7 +93,9 @@ object ScanMapper {
             fiberG = this.fiberG,
             sodiumMg = this.sodiumMg,
             calciumMg = this.calciumMg,
-            ironMg = this.ironMg
+            ironMg = this.ironMg,
+            freeSugarsG = this.freeSugarsG,
+            freeSugarsSource = this.freeSugarsSource
         )
     }
 

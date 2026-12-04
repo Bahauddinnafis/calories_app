@@ -11,6 +11,7 @@ import com.nafis.calories.domain.model.ActivityLevel
 import com.nafis.calories.domain.model.DailyTargetCalculator
 import com.nafis.calories.domain.model.DailyTargets
 import com.nafis.calories.domain.model.Sex
+import com.nafis.calories.domain.model.SugarGuidance
 import com.nafis.calories.domain.model.UserProfile
 import com.nafis.calories.domain.model.WeightGoal
 import com.nafis.calories.domain.repository.UserProfileRepository
@@ -123,7 +124,9 @@ class UserProfileRepositoryImpl(
             tdeeKcal = tdee,
             deficitOrSurplusKcal = ((energy - tdee) / 10.0).roundToInt() * 10.0,
             isPersonalized = true,
-            waterTargetGlasses = server.waterTargetGlasses?.takeIf { it > 0 } ?: local.waterTargetGlasses
+            waterTargetGlasses = server.waterTargetGlasses?.takeIf { it > 0 } ?: local.waterTargetGlasses,
+            sugarIdealG = server.sugarIdealG?.takeIf { it > 0 } ?: SugarGuidance.idealG(energy),
+            sugarLimitG = server.sugarLimitG?.takeIf { it > 0 } ?: SugarGuidance.limitG(energy)
         )
     }
 

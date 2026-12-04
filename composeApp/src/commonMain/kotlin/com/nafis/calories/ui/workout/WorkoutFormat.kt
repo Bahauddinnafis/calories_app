@@ -1,6 +1,8 @@
 package com.nafis.calories.ui.workout
 
+import com.nafis.calories.domain.model.ActiveWorkout
 import com.nafis.calories.domain.model.SpeedFormula
+import com.nafis.calories.domain.model.WorkoutStatus
 import com.nafis.calories.domain.model.WorkoutType
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
@@ -51,6 +53,16 @@ object WorkoutFormat {
         if (activeSeconds <= 0) 0.0 else distanceM / activeSeconds * 3.6
 
     fun kcal(value: Double): String = value.roundToInt().toString()
+
+    fun parseKmToMeters(text: String): Double? =
+        text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }?.let { it * METERS_PER_KM }
+
+    fun status(workout: ActiveWorkout): String = when {
+        workout.status == WorkoutStatus.PAUSED -> "Dijeda"
+        workout.isWaitingForFirstMove -> "Mulailah bergerak"
+        workout.isAutoPaused -> "Berhenti otomatis"
+        else -> "Bergerak"
+    }
 
     fun decimal(value: Double, digits: Int): String {
         var factor = 1L

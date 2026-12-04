@@ -65,7 +65,9 @@ object HistoryMapper {
             syncStatus = ScanHistoryEntity.SYNC_PENDING,
             updatedAt = updatedAt,
             analysisState = scanResult.analysisState.key,
-            hydrationMl = scanResult.reportedHydrationMl
+            hydrationMl = scanResult.reportedHydrationMl,
+            totalFreeSugarsG = totals.freeSugarsG,
+            freeSugarsSource = totals.freeSugarsSource
         )
     }
 
@@ -87,7 +89,9 @@ object HistoryMapper {
         calciumMg = ingredient.nutrition?.calciumMg,
         ironMg = ingredient.nutrition?.ironMg,
         sourceName = ingredient.source?.sourceName,
-        sourceVersion = ingredient.source?.sourceVersion
+        sourceVersion = ingredient.source?.sourceVersion,
+        freeSugarsG = ingredient.nutrition?.freeSugarsG,
+        freeSugarsSource = ingredient.nutrition?.freeSugarsSource
     )
 
     fun toDomain(entity: ScanHistoryEntity): ScanResult {
@@ -110,7 +114,9 @@ object HistoryMapper {
             fiberG = entity.totalFiberG,
             sodiumMg = entity.totalSodiumMg,
             calciumMg = entity.totalCalciumMg,
-            ironMg = entity.totalIronMg
+            ironMg = entity.totalIronMg,
+            freeSugarsG = entity.totalFreeSugarsG,
+            freeSugarsSource = entity.freeSugarsSource
         )
 
         return ScanResult(
@@ -159,7 +165,9 @@ object HistoryMapper {
         carbohydrateG = entity.consumedCarbohydrateG,
         fatG = entity.consumedFatG,
         analysisState = AnalysisState.fromKey(entity.analysisState),
-        hydrationMl = entity.consumedHydrationMl
+        hydrationMl = entity.consumedHydrationMl,
+        sugarG = entity.consumedSugarG,
+        freeSugarsG = entity.consumedFreeSugarsG
     )
 
     fun mealTypeOf(entity: ScanHistoryEntity): MealType {
@@ -190,7 +198,9 @@ object HistoryMapper {
                         fiberG = snapshot.fiberG,
                         sodiumMg = snapshot.sodiumMg,
                         calciumMg = snapshot.calciumMg,
-                        ironMg = snapshot.ironMg
+                        ironMg = snapshot.ironMg,
+                        freeSugarsG = snapshot.freeSugarsG,
+                        freeSugarsSource = snapshot.freeSugarsSource
                     ).takeIf { it.hasAnyValue() },
                     source = if (snapshot.sourceName != null) {
                         NutritionSource(

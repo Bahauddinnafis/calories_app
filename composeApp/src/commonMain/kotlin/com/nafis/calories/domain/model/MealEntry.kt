@@ -27,7 +27,10 @@ data class MealEntry(
     val carbohydrateG: Double?,
     val fatG: Double?,
     val analysisState: AnalysisState = AnalysisState.SERVER,
-    val hydrationMl: Double? = null
+    val hydrationMl: Double? = null,
+    val sugarG: Double? = null,
+    val freeSugarsG: Double? = null,
+    val imageFile: String? = null
 ) {
     val hasImage: Boolean get() = imagePath != null
 }

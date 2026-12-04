@@ -1,6 +1,8 @@
 package com.nafis.calories.data.local.mapper
 
+import com.nafis.calories.core.serialization.AppJson
 import com.nafis.calories.data.local.entity.WorkoutSessionEntity
+import com.nafis.calories.domain.model.PauseEvent
 import com.nafis.calories.domain.model.MetricSource
 import com.nafis.calories.domain.model.WorkoutMetrics
 import com.nafis.calories.domain.model.WorkoutSession
@@ -26,7 +28,8 @@ fun WorkoutSessionEntity.toDomain(): WorkoutSession = WorkoutSession(
     metUsed = metUsed,
     activeKcal = activeKcal,
     calcVersion = calcVersion,
-    catalogVersion = catalogVersion
+    catalogVersion = catalogVersion,
+    pauses = runCatching { AppJson.decodeFromString<List<PauseEvent>>(pauseEventsJson) }.getOrDefault(emptyList())
 )
 
 fun WorkoutSession.toEntity(): WorkoutSessionEntity = WorkoutSessionEntity(
@@ -48,5 +51,6 @@ fun WorkoutSession.toEntity(): WorkoutSessionEntity = WorkoutSessionEntity(
     metUsed = metUsed,
     activeKcal = activeKcal,
     calcVersion = calcVersion,
-    catalogVersion = catalogVersion
+    catalogVersion = catalogVersion,
+    pauseEventsJson = AppJson.encodeToString(pauses)
 )

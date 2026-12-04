@@ -68,6 +68,9 @@ import com.nafis.calories.ui.theme.ProteinColor
 import com.nafis.calories.ui.theme.Spacing
 import com.nafis.calories.ui.theme.WaterBgColor
 import com.nafis.calories.ui.theme.WaterColor
+import com.nafis.calories.utils.NutritionFormatter
+import com.nafis.calories.utils.NutrientLevel
+import com.nafis.calories.domain.model.SugarGuidance
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -80,7 +83,8 @@ fun ResultScreen(
     onScanAgain: () -> Unit,
     primaryActionText: String = "Simpan ke Catatan",
     onPortionChanged: ((Double) -> Unit)? = null,
-    onCorrect: (() -> Unit)? = null
+    onCorrect: (() -> Unit)? = null,
+    sugarLimitG: Double? = null
 ) {
     val scrollState = rememberScrollState()
 
@@ -252,7 +256,7 @@ fun ResultScreen(
                             color = HeroCardAccent
                         )
                         Text(
-                            text = "Yang Anda Makan",
+                            text = "Yang Anda Konsumsi",
                             style = MaterialTheme.typography.labelSmall,
                             color = HeroCardMuted
                         )
@@ -289,6 +293,28 @@ fun ResultScreen(
                     }
                 }
 
+                displayResult.totalNutrition.sugarG?.let { sugarG ->
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Gula total", style = MaterialTheme.typography.labelSmall, color = HeroCardMuted)
+                        Text(
+                            text = NutritionFormatter.formatSugarSdmEquivalent(sugarG),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = HeroCardText
+                        )
+                    }
+                }
+
+                displayResult.totalNutrition.freeSugarsG?.let { freeSugarsG ->
+                    Spacer(modifier = Modifier.height(8.dp))
+                    FreeSugarsRow(freeSugarsG = freeSugarsG, limitG = sugarLimitG)
+                }
+
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Surface(
@@ -306,9 +332,9 @@ fun ResultScreen(
 
                         Text(
                             text = if (isOffline) {
-                                "Perkiraan untuk 1 ${unitName.lowercase()} standar (${baseFullWeight.roundToInt()} g) sebesar $onePieceKcal kkal. Pilih jumlah yang Anda makan di bawah agar catatan harian tetap akurat."
+                                "Perkiraan untuk 1 ${unitName.lowercase()} standar (${baseFullWeight.roundToInt()} g) sebesar $onePieceKcal kkal. Pilih jumlah yang Anda konsumsi di bawah agar catatan harian tetap akurat."
                             } else {
-                                "AI mendeteksi total $totalPhotoKcal kkal untuk seluruh makanan di foto ini. Pilih jumlah yang Anda makan di bawah agar catatan harian tetap akurat."
+                                "AI mendeteksi total $totalPhotoKcal kkal untuk seluruh isi foto ini. Pilih jumlah yang Anda konsumsi di bawah agar catatan harian tetap akurat."
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = HeroCardMuted,
@@ -322,7 +348,7 @@ fun ResultScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         Text(
-            text = "Berapa banyak yang Anda makan?",
+            text = "Berapa banyak yang Anda konsumsi?",
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface
@@ -554,6 +580,47 @@ fun ResultScreen(
         }
 
         Spacer(modifier = Modifier.height(104.dp))
+    }
+}
+
+@Composable
+private fun FreeSugarsRow(freeSugarsG: Double, limitG: Double?) {
+    val level = limitG?.takeIf { it > 0 }?.let { SugarGuidance.portionLevel(freeSugarsG, it) }
+    val levelColor = when (level) {
+        NutrientLevel.LOW -> Color(0xFF4ADE80)
+        NutrientLevel.MODERATE -> Color(0xFFFBBF24)
+        NutrientLevel.HIGH -> Color(0xFFF87171)
+        null -> HeroCardText
+    }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Gula bebas", style = MaterialTheme.typography.labelSmall, color = HeroCardMuted)
+            Text(
+                text = NutritionFormatter.formatSugarSdmEquivalent(freeSugarsG),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = levelColor
+            )
+        }
+        if (level != null && limitG != null) {
+            val percent = (SugarGuidance.shareOfLimit(freeSugarsG, limitG) * 100).roundToInt()
+            Text(
+                text = "${level.label} · $percent% dari batas harianmu (${NutritionFormatter.formatMacro(limitG)} g)",
+                style = MaterialTheme.typography.labelSmall,
+                color = levelColor
+            )
+        }
+        Text(
+            text = "Gula tambahan, madu, sirup, dan jus. Tidak termasuk gula alami buah utuh dan susu.",
+            style = MaterialTheme.typography.labelSmall,
+            color = HeroCardMuted,
+            fontSize = 10.sp,
+            lineHeight = 13.sp
+        )
     }
 }
 

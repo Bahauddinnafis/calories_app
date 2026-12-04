@@ -5,6 +5,7 @@ import com.nafis.calories.data.sync.SyncTrigger
 import com.nafis.calories.domain.model.WorkoutDaySummary
 import com.nafis.calories.testing.FakeWorkoutSessionDao
 import com.nafis.calories.testing.TestClock
+import com.nafis.calories.testing.fixedDayStart
 import com.nafis.calories.testing.workoutSession
 import com.nafis.calories.utils.DailyTotals
 import kotlinx.coroutines.flow.first
@@ -16,7 +17,7 @@ class GetTodayWorkoutSummaryUseCaseTest {
 
     private val clock = TestClock()
     private val repository = WorkoutRepositoryImpl(FakeWorkoutSessionDao(), clock, SyncTrigger())
-    private val summary = GetTodayWorkoutSummaryUseCase(repository, clock)
+    private val summary = GetTodayWorkoutSummaryUseCase(repository, fixedDayStart(clock))
 
     @Test
     fun onlyTodaysVisibleSessionsAreSummed() = runTest {

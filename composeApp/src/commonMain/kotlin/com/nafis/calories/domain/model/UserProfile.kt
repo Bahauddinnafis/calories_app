@@ -87,7 +87,9 @@ data class DailyTargets(
     val tdeeKcal: Double = energyKcal,
     val deficitOrSurplusKcal: Double = 0.0,
     val isPersonalized: Boolean = false,
-    val waterTargetGlasses: Int = DailyTargetCalculator.DEFAULT_WATER_GLASSES
+    val waterTargetGlasses: Int = DailyTargetCalculator.DEFAULT_WATER_GLASSES,
+    val sugarIdealG: Double = SugarGuidance.idealG(energyKcal),
+    val sugarLimitG: Double = SugarGuidance.limitG(energyKcal)
 ) {
     val carbohydratePct: Int get() = macroPct(carbohydrateG, 4.0)
     val proteinPct: Int get() = macroPct(proteinG, 4.0)

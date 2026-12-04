@@ -14,5 +14,7 @@ internal fun NutritionDto.toDomain(): Nutrition = Nutrition(
     fiberG = fiberG,
     sodiumMg = sodiumMg,
     calciumMg = calciumMg,
-    ironMg = ironMg
+    ironMg = ironMg,
+    freeSugarsG = freeSugarsG,
+    freeSugarsSource = freeSugarsSource
 )

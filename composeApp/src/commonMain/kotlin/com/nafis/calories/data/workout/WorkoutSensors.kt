@@ -9,22 +9,22 @@ data class StepReading(val count: Long, val timeMs: Long)
 
 interface WorkoutSensors {
     val stepsSource: MetricSource
-    fun stepCounts(): Flow<StepReading>
+    fun stepCounts(sinceMs: Long): Flow<StepReading>
     fun locationFixes(): Flow<LocationFix>
 }
 
 interface WorkoutServiceLauncher {
-    fun start()
+    fun start(usesGps: Boolean)
     fun stop()
 }
 
 object UnavailableWorkoutSensors : WorkoutSensors {
     override val stepsSource = MetricSource.NONE
-    override fun stepCounts(): Flow<StepReading> = emptyFlow()
+    override fun stepCounts(sinceMs: Long): Flow<StepReading> = emptyFlow()
     override fun locationFixes(): Flow<LocationFix> = emptyFlow()
 }
 
 object NoOpWorkoutServiceLauncher : WorkoutServiceLauncher {
-    override fun start() = Unit
+    override fun start(usesGps: Boolean) = Unit
     override fun stop() = Unit
 }

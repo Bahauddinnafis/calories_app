@@ -236,7 +236,34 @@ Usulan kolom tabel `workouts`:
 - **Kalori:** `met_used`, `client_active_kcal`, `active_kcal`, `server_estimate_kcal`, `kcal_source`, `calc_version`, `catalog_version`
 - **Validasi dan meta:** `validation_status`, `validation_flags` (jsonb), `payload_hash`, `platform`, `created_at`, `deleted_at`
 
-## 10. Tiket terpisah: idempotensi water log
+## 10. Addendum `met_v2` + katalog `compendium-2024.2` (aktif di mobile dan backend)
+
+- Rumus kalori sama dengan v1. MET = interpolasi linier pada `speed_mets` (`[[km/j, MET], ...]`) dengan titik awal implisit (0, 1.0). Di atas titik terakhir, MET ditahan di titik terakhir. `v` di atas `valid_speed_kmh.max` dipotong ke batas atas.
+- Sumber `v`: `gps` (cakupan ≥ 80%) → `distance_m × 3.6 / gps_covered_s`; `manual` (khusus treadmill, jarak dari layar treadmill saat Stop) → `distance_m × 3.6 / active_duration_s`, maksimal 25 km/j. Selain itu, atau jika jenis olahraga tidak punya `speed_mets`, dipakai MET katalog.
+- `manual` hanya sah untuk `treadmill` dengan `met_v2` dan `compendium-2024.2`; `gps_covered_s` wajib `null`.
+- Batas `active_duration_s` > 6 jam dihapus. Yang berlaku: elapsed ≤ 12 jam dan `paused_duration_s` ≤ 6 jam.
+- Sesi lama tetap `met_v1` (immutable).
+
+Test vector (70 kg kecuali disebut lain, `active_duration_s` 1800, `gps_covered_s` 1800 kecuali disebut lain):
+
+| # | type | jarak / sumber | MET | active_kcal |
+|---|---|---|---|---|
+| 1 | walking | 2500 / gps | 3.800 | 98.0 |
+| 2 | brisk_walking | 3100 / gps | 4.975 | 139.1 |
+| 3 | walking | 1000 / gps | 2.083 | 37.9 |
+| 4 | walking, 60 kg | 4500 / gps | 7.750 | 202.5 |
+| 5 | jogging | 4000 / gps | 8.344 | 257.1 |
+| 6 | running | 5000 / gps | 9.433 | 295.2 |
+| 7 | cycling | 7200 / gps | 5.540 | 158.9 |
+| 8 | cycling | 15000 / gps | 13.543 | 439.0 |
+| 9 | treadmill | 2700 / manual | 4.200 | 112.0 |
+| 10 | treadmill | 4350 / manual | 8.714 | 270.0 |
+| 11 | walking | 2000 / gps, covered 1500 | 3.640 | 92.4 |
+| 12 | treadmill | null / none | 3.800 | 98.0 |
+
+Di mobile, vector ini diuji terhadap file katalog asli (`MetV2VectorsTest`).
+
+## 11. Tiket terpisah: idempotensi water log
 
 Saat ini mobile mengirim `{ "client_id": "<uuid>", "amount_ml": 250, "logged_at": <ms> }` per gelas dan mengirim ulang bila gagal. `WaterLogCreate` di backend belum membaca `client_id`, sehingga retry bisa menggandakan jumlah air.
 

@@ -9,14 +9,22 @@ import com.nafis.calories.domain.model.GpsSignal
 import com.nafis.calories.domain.model.TrackerState
 import com.nafis.calories.domain.model.WorkoutStatus
 import com.nafis.calories.domain.model.WorkoutType
+import com.nafis.calories.domain.model.WorkoutIntensity
+import com.nafis.calories.domain.model.WorkoutRecommendation
+import com.nafis.calories.domain.model.WorkoutRecommendations
+import com.nafis.calories.domain.repository.WorkoutRecommendationRepository
 import com.nafis.calories.domain.repository.WorkoutTracker
 import com.nafis.calories.domain.usecase.GetTodayWorkoutSummaryUseCase
 import com.nafis.calories.testing.FakeWorkoutSessionDao
+import com.nafis.calories.testing.FakeProfileRepository
 import com.nafis.calories.testing.TestClock
+import com.nafis.calories.testing.testProfile
+import com.nafis.calories.testing.fixedDayStart
 import com.nafis.calories.testing.workoutSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -36,7 +44,9 @@ import kotlin.test.assertTrue
 class WorkoutViewModelTest {
 
     private val tracker = FakeWorkoutTracker()
+    private val recommendations = FakeRecommendationRepository()
     private val clock = TestClock()
+    private val profiles = FakeProfileRepository(testProfile(weightKg = 70.0))
     private lateinit var viewModel: WorkoutViewModel
 
     @BeforeTest
@@ -47,7 +57,9 @@ class WorkoutViewModelTest {
             catalog = BundledWorkoutCatalog { CATALOG.encodeToByteArray() },
             repository = repository,
             tracker = tracker,
-            todaySummary = GetTodayWorkoutSummaryUseCase(repository, clock)
+            todaySummary = GetTodayWorkoutSummaryUseCase(repository, fixedDayStart(clock)),
+            recommendations = recommendations,
+            profileRepository = profiles
         )
     }
 
@@ -72,6 +84,18 @@ class WorkoutViewModelTest {
 
         assertEquals(walking, tracker.started)
         assertEquals(WorkoutScreenState.Live, viewModel.uiState.value.screen)
+    }
+
+    @Test
+    fun startIsBlockedWithoutWeight() {
+        profiles.profile.value = null
+        viewModel.select(walking)
+
+        viewModel.start()
+
+        assertFalse(viewModel.uiState.value.hasWeight)
+        assertNull(tracker.started)
+        assertEquals(WorkoutScreenState.Preparing(walking), viewModel.uiState.value.screen)
     }
 
     @Test
@@ -100,14 +124,29 @@ class WorkoutViewModelTest {
 
         viewModel.stop()
 
-        assertTrue(viewModel.uiState.value.showTooShort)
+        assertTrue(viewModel.uiState.value.unsavedReason.orEmpty().contains("kurang dari 1 menit"))
         assertEquals(WorkoutScreenState.Live, viewModel.uiState.value.screen)
 
         viewModel.discard()
 
         assertTrue(tracker.discarded)
-        assertFalse(viewModel.uiState.value.showTooShort)
+        assertNull(viewModel.uiState.value.unsavedReason)
         assertEquals(WorkoutScreenState.Overview, viewModel.uiState.value.screen)
+    }
+
+    @Test
+    fun sessionWithoutMovementExplainsWhyItCannotBeSaved() = runTest {
+        startActive()
+        tracker.stopResult = FinishResult.NoMovement
+
+        viewModel.stop()
+
+        assertTrue(viewModel.uiState.value.unsavedReason.orEmpty().contains("Belum ada gerakan"))
+
+        viewModel.continueAfterTooShort()
+
+        assertNull(viewModel.uiState.value.unsavedReason)
+        assertEquals(WorkoutScreenState.Live, viewModel.uiState.value.screen)
     }
 
     @Test
@@ -116,9 +155,10 @@ class WorkoutViewModelTest {
         val session = workoutSession("c1", startedAt = 1_000)
         tracker.stopResult = FinishResult.Saved(session)
 
-        viewModel.stop()
+        viewModel.stop(manualDistanceM = 2700.0)
 
         assertEquals(WorkoutScreenState.Summary(session, fromHistory = false), viewModel.uiState.value.screen)
+        assertEquals(2700.0, tracker.stoppedWithDistanceM)
     }
 
     @Test
@@ -152,6 +192,66 @@ class WorkoutViewModelTest {
         assertNull(viewModel.uiState.value.autoEnded)
     }
 
+    @Test
+    fun suggestionsLoadOnlyWhenRequested() {
+        assertTrue(recommendations.requested.isEmpty())
+
+        viewModel.refreshSuggestions()
+
+        assertEquals(listOf(30), recommendations.requested)
+        val state = assertIs<SuggestionState.Loaded>(viewModel.uiState.value.suggestions.state)
+        assertEquals(listOf("walking"), state.data.items.map { it.workoutType })
+    }
+
+    @Test
+    fun changingMinutesReloadsSuggestions() {
+        viewModel.refreshSuggestions()
+
+        viewModel.selectSuggestionMinutes(45)
+        viewModel.selectSuggestionMinutes(45)
+
+        assertEquals(listOf(30, 45), recommendations.requested)
+        assertEquals(45, viewModel.uiState.value.suggestions.minutes)
+    }
+
+    @Test
+    fun failedRefreshKeepsPreviousSuggestions() {
+        viewModel.refreshSuggestions()
+        recommendations.result = Result.failure(Exception("offline"))
+
+        viewModel.refreshSuggestions()
+
+        assertIs<SuggestionState.Loaded>(viewModel.uiState.value.suggestions.state)
+    }
+
+    @Test
+    fun failureWithoutPreviousSuggestionsShowsMessage() {
+        recommendations.result = Result.failure(Exception("offline"))
+
+        viewModel.refreshSuggestions()
+
+        assertEquals(SuggestionState.Failed("offline"), viewModel.uiState.value.suggestions.state)
+    }
+
+    @Test
+    fun serverHistoryChangeReloadsSuggestions() {
+        viewModel.refreshSuggestions()
+
+        recommendations.serverHistoryChanged.tryEmit(Unit)
+
+        assertEquals(listOf(30, 30), recommendations.requested)
+    }
+
+    @Test
+    fun startingSuggestionOpensPreparationForThatType() {
+        viewModel.selectSuggestion("walking")
+        assertEquals(WorkoutScreenState.Preparing(walking), viewModel.uiState.value.screen)
+
+        viewModel.back()
+        viewModel.selectSuggestion("unknown")
+        assertEquals(WorkoutScreenState.Overview, viewModel.uiState.value.screen)
+    }
+
     private fun startActive() {
         viewModel.select(walking)
         viewModel.start()
@@ -163,6 +263,8 @@ class WorkoutViewModelTest {
         type = type,
         startedAt = 1_000,
         status = WorkoutStatus.RUNNING,
+        hasMoved = true,
+        durationS = 35,
         activeDurationS = 30,
         steps = 40,
         distanceM = 25.0,
@@ -170,6 +272,32 @@ class WorkoutViewModelTest {
         gpsSignal = GpsSignal.GOOD,
         activeKcal = 3.2
     )
+
+    private class FakeRecommendationRepository : WorkoutRecommendationRepository {
+        override val serverHistoryChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        val requested = mutableListOf<Int>()
+        var result: Result<WorkoutRecommendations>? = null
+
+        override suspend fun fetch(availableMinutes: Int): Result<WorkoutRecommendations> {
+            requested += availableMinutes
+            return result ?: Result.success(
+                WorkoutRecommendations(
+                    availableMinutes = availableMinutes,
+                    recoveryMode = false,
+                    items = listOf(
+                        WorkoutRecommendation(
+                            workoutType = "walking",
+                            name = "Jalan Kaki",
+                            durationMin = availableMinutes,
+                            intensity = WorkoutIntensity.LOW,
+                            estimatedKcal = 50.0,
+                            reason = null
+                        )
+                    )
+                )
+            )
+        }
+    }
 
     private class FakeWorkoutTracker : WorkoutTracker {
         override val state = MutableStateFlow<TrackerState>(TrackerState.Idle)
@@ -185,7 +313,12 @@ class WorkoutViewModelTest {
 
         override fun pause() = Unit
         override fun resume() = Unit
-        override suspend fun stop(): FinishResult = stopResult
+        var stoppedWithDistanceM: Double? = null
+
+        override suspend fun stop(manualDistanceM: Double?): FinishResult {
+            stoppedWithDistanceM = manualDistanceM
+            return stopResult
+        }
 
         override fun discard() {
             discarded = true

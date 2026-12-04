@@ -1,6 +1,7 @@
 package com.nafis.calories.ui.workout
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +38,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nafis.calories.domain.model.CalorieBurnCalculator
+import com.nafis.calories.domain.model.MetricSource
+import com.nafis.calories.domain.model.PauseKind
 import com.nafis.calories.domain.model.SpeedFormula
 import com.nafis.calories.domain.model.WorkoutSession
 import com.nafis.calories.domain.model.WorkoutType
@@ -128,8 +131,8 @@ fun WorkoutSummaryScreen(
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
                 val stats = buildList {
-                    add("Durasi aktif" to WorkoutFormat.clock(metrics.activeDurationS))
-                    if (metrics.pausedDurationS > 0) add("Jeda" to WorkoutFormat.clock(metrics.pausedDurationS))
+                    add("Durasi" to WorkoutFormat.clock(session.displayDurationS))
+                    add("Waktu bergerak" to WorkoutFormat.clock(metrics.activeDurationS))
                     metrics.steps?.let { add("Langkah" to it.toString()) }
                     metrics.distanceM?.let { distance ->
                         add("Jarak" to WorkoutFormat.distance(distance))
@@ -149,6 +152,9 @@ fun WorkoutSummaryScreen(
                     }
                 }
             }
+            Spacer(modifier = Modifier.height(16.dp))
+
+            TimeBreakdownCard(session)
             Spacer(modifier = Modifier.height(16.dp))
 
             SoftNote(methodNote(session, type))
@@ -179,21 +185,100 @@ fun WorkoutSummaryScreen(
     }
 }
 
+@Composable
+private fun TimeBreakdownCard(session: WorkoutSession) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Rincian waktu", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            BreakdownRow("Waktu bergerak", WorkoutFormat.clock(session.metrics.activeDurationS), "dasar perhitungan kalori")
+            if (session.pauses.isEmpty()) {
+                if (session.metrics.pausedDurationS > 0) {
+                    BreakdownRow("Jeda", WorkoutFormat.clock(session.metrics.pausedDurationS), null)
+                }
+                return@Column
+            }
+            val mid = session.midSessionPauses
+            BreakdownRow(
+                "Berhenti di tengah sesi",
+                WorkoutFormat.clock(session.midSessionPauseS),
+                if (mid.isEmpty()) "tidak ada" else "${mid.size}×"
+            )
+            val edges = session.beforeMovingS + session.afterMovingS
+            if (edges > 0) {
+                BreakdownRow("Persiapan & penutupan", WorkoutFormat.clock(edges), "sebelum langkah pertama & sebelum menekan Selesai")
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+            var showPauseDetails by rememberSaveable { mutableStateOf(false) }
+            Text(
+                text = if (showPauseDetails) "Sembunyikan rincian jeda" else "Lihat rincian jeda (${session.pauses.size})",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clickable { showPauseDetails = !showPauseDetails }
+                    .padding(vertical = 4.dp)
+            )
+            if (showPauseDetails) {
+                session.pauses.forEach { pause ->
+                    Text(
+                        text = "${DateFormat.time(pause.startMs)}–${DateFormat.time(pause.endMs)} · " +
+                            "${WorkoutFormat.clock(pause.durationS)} · ${pauseLabel(pause.kind)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BreakdownRow(label: String, value: String, note: String?) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium)
+            note?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+    }
+}
+
+private fun pauseLabel(kind: PauseKind): String = when (kind) {
+    PauseKind.BEFORE_MOVING -> "sebelum mulai bergerak"
+    PauseKind.AUTO -> "berhenti otomatis"
+    PauseKind.MANUAL -> "dijeda manual"
+    PauseKind.AFTER_MOVING -> "setelah berhenti terakhir"
+}
+
+private const val LEGACY_CALC_VERSION = "met_v1"
+
 private fun methodNote(session: WorkoutSession, type: WorkoutType?): String {
+    val isLegacyCalc = session.calcVersion == LEGACY_CALC_VERSION
     val speedBased = type != null &&
-        type.speedFormula != SpeedFormula.NONE &&
-        CalorieBurnCalculator.hasReliableGps(session.metrics)
-    val source = if (speedBased) {
-        "MET ${WorkoutFormat.decimal(session.metUsed, 1)} dihitung dari kecepatan GPS rata-rata (persamaan metabolik ACSM)."
-    } else {
-        "MET ${WorkoutFormat.decimal(session.metUsed, 1)} dari Compendium of Physical Activities 2024" +
+        CalorieBurnCalculator.speedKmh(session.metrics) != null &&
+        if (isLegacyCalc) type.speedFormula != SpeedFormula.NONE else type.speedMets.isNotEmpty()
+    val met = WorkoutFormat.decimal(session.metUsed, 1)
+    val source = when {
+        !speedBased -> "MET $met dari Compendium of Physical Activities 2024" +
             (type?.compendiumCode?.let { " (kode $it)" } ?: "") + "."
+        isLegacyCalc -> "MET $met dihitung dari kecepatan GPS rata-rata (persamaan metabolik ACSM)."
+        session.metrics.distanceSource == MetricSource.MANUAL ->
+            "MET $met dari kecepatan rata-rata menurut jarak treadmill, mengikuti tabel kecepatan Compendium 2024."
+        else -> "MET $met dari kecepatan GPS rata-rata, mengikuti tabel kecepatan Compendium 2024."
     }
     val gpsMissing = type?.tracking?.usesGps == true && session.metrics.distanceM == null
+    val gpsPartial = session.metrics.distanceSource == MetricSource.ESTIMATED
     return buildString {
         append(source)
-        append(" Rumus: (MET − 1) × berat ${WorkoutFormat.decimal(session.weightKg, 1)} kg × durasi aktif.")
+        append(" Rumus: (MET − 1) × berat ${WorkoutFormat.decimal(session.weightKg, 1)} kg (dari profil) × waktu bergerak.")
         if (gpsMissing) append(" Sinyal GPS tidak cukup stabil, jadi jarak tidak dicatat.")
+        if (gpsPartial) append(" Sinyal GPS sering terputus, jadi jarak hanya perkiraan dan kalori memakai MET rata-rata.")
         append(" Angka ini perkiraan dan tidak menambah jatah makan harian.")
     }
 }

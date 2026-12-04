@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -67,6 +68,7 @@ private fun ScanFlowContent(
     viewModel: ScanViewModel,
     cameraPermission: CameraPermissionState
 ) {
+    val dailyTargets by viewModel.dailyTargets.collectAsState()
     when (state) {
         ScanUiState.Home -> Unit
         ScanUiState.Scanner -> MultiModeScannerScreen(
@@ -84,14 +86,16 @@ private fun ScanFlowContent(
             onScanAgain = viewModel::resetState,
             primaryActionText = if (state.fromHistory) "Tutup" else "Simpan ke Catatan",
             onPortionChanged = { viewModel.updateConsumedPortion(state.scanResult.scanId, it) },
-            onCorrect = viewModel::startCorrection.takeUnless { state.scanResult.analysisState.isOffline }
+            onCorrect = viewModel::startCorrection.takeUnless { state.scanResult.analysisState.isOffline },
+            sugarLimitG = dailyTargets.sugarLimitG
         )
         is ScanUiState.Warning -> ResultScreen(
             scanResult = state.scanResult,
             capturedImage = state.capturedImage,
             onScanAgain = viewModel::resetState,
             onPortionChanged = { viewModel.updateConsumedPortion(state.scanResult.scanId, it) },
-            onCorrect = viewModel::startCorrection
+            onCorrect = viewModel::startCorrection,
+            sugarLimitG = dailyTargets.sugarLimitG
         )
         is ScanUiState.NutritionUnavailable -> NutritionUnavailableScreen(
             scanResult = state.scanResult,

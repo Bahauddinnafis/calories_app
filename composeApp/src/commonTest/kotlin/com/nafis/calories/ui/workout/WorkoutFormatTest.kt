@@ -5,6 +5,7 @@ import com.nafis.calories.domain.model.WorkoutTracking
 import com.nafis.calories.domain.model.WorkoutType
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class WorkoutFormatTest {
 
@@ -43,6 +44,15 @@ class WorkoutFormatTest {
 
         assertEquals("6:00 /km", WorkoutFormat.movement(running, 10.0))
         assertEquals("18,5 km/jam", WorkoutFormat.movement(cycling, 18.46))
+    }
+
+    @Test
+    fun treadmillDistanceAcceptsCommaOrDot() {
+        assertEquals(2700.0, WorkoutFormat.parseKmToMeters("2,7")!!, 0.0001)
+        assertEquals(4350.0, WorkoutFormat.parseKmToMeters(" 4.35 ")!!, 0.0001)
+        assertNull(WorkoutFormat.parseKmToMeters(""))
+        assertNull(WorkoutFormat.parseKmToMeters("0"))
+        assertNull(WorkoutFormat.parseKmToMeters("abc"))
     }
 
     @Test

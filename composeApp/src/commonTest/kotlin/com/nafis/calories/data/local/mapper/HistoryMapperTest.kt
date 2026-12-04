@@ -58,6 +58,30 @@ class HistoryMapperTest {
     }
 
     @Test
+    fun sugarIsScaledToTheEatenPortion() {
+        val entry = HistoryMapper.toEntry(entity(consumedWeightG = 100.0, totalSugarG = 18.0))
+
+        assertEquals(9.0, entry.sugarG)
+    }
+
+    @Test
+    fun zeroSugarIsKeptAndUnknownSugarStaysUnknown() {
+        assertEquals(0.0, HistoryMapper.toEntry(entity(totalSugarG = 0.0)).sugarG)
+        assertNull(HistoryMapper.toEntry(entity(totalSugarG = null)).sugarG)
+    }
+
+    @Test
+    fun freeSugarsSurviveARoundTripAndScaleToThePortion() {
+        val stored = HistoryMapper.toDomain(entity(totalSugarG = 30.0, totalFreeSugarsG = 20.0, freeSugarsSource = "recipe"))
+        val written = HistoryMapper.toEntity(stored, imagePath = "", source = ScanHistoryEntity.SOURCE_SCAN, referenceId = null, updatedAt = 0L)
+
+        assertEquals(20.0, stored.totalNutrition.freeSugarsG)
+        assertEquals("recipe", written.freeSugarsSource)
+        assertEquals(10.0, HistoryMapper.toEntry(written.copy(consumedWeightG = 100.0)).freeSugarsG)
+        assertNull(HistoryMapper.toEntry(entity()).freeSugarsG)
+    }
+
+    @Test
     fun rowsFromBeforeTheMigrationAreServerResults() {
         assertEquals(AnalysisState.SERVER, HistoryMapper.toEntry(entity()).analysisState)
     }
@@ -67,7 +91,10 @@ class HistoryMapperTest {
         analysisState: String = AnalysisState.SERVER.key,
         ingredientsJson: String = "[]",
         consumedWeightG: Double? = null,
-        logSource: String? = ScanHistoryEntity.SOURCE_SCAN
+        logSource: String? = ScanHistoryEntity.SOURCE_SCAN,
+        totalSugarG: Double? = null,
+        totalFreeSugarsG: Double? = null,
+        freeSugarsSource: String? = null
     ) = ScanHistoryEntity(
         scanId = scanId,
         mealName = "Nasi goreng",
@@ -78,6 +105,7 @@ class HistoryMapperTest {
         totalProteinG = 12.0,
         totalFatG = 15.0,
         totalCarbohydrateG = 55.0,
+        totalSugarG = totalSugarG,
         totalFiberG = null,
         totalSodiumMg = null,
         totalCalciumMg = null,
@@ -90,6 +118,8 @@ class HistoryMapperTest {
         timestamp = 1_764_000_000_000,
         consumedWeightG = consumedWeightG,
         logSource = logSource,
-        analysisState = analysisState
+        analysisState = analysisState,
+        totalFreeSugarsG = totalFreeSugarsG,
+        freeSugarsSource = freeSugarsSource
     )
 }

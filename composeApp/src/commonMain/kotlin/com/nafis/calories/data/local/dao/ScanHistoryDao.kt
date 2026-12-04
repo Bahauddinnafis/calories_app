@@ -81,4 +81,10 @@ interface ScanHistoryDao {
 
     @Query("UPDATE scan_history_v2 SET remoteId = NULL, syncStatus = 'pending'")
     suspend fun resetSyncState(): Int
+
+    @Query(
+        "UPDATE scan_history_v2 SET syncStatus = 'pending' WHERE syncStatus = 'synced' AND remoteId IS NOT NULL " +
+            "AND (totalSugarG IS NOT NULL OR totalFreeSugarsG IS NOT NULL OR totalSodiumMg IS NOT NULL)"
+    )
+    suspend fun requeueSyncedWithOptionalNutrients(): Int
 }

@@ -22,7 +22,8 @@ data class BasicNutritionDto(
     @SerialName("carbohydrate_g") val carbohydrateG: Double? = null,
     @SerialName("fat_g") val fatG: Double? = null,
     @SerialName("sugar_g") val sugarG: Double? = null,
-    @SerialName("sodium_mg") val sodiumMg: Double? = null
+    @SerialName("sodium_mg") val sodiumMg: Double? = null,
+    @SerialName("free_sugars_g") val freeSugarsG: Double? = null
 )
 
 @Serializable
@@ -130,6 +131,8 @@ data class CalculatedTargetsDto(
     @SerialName("bmr_kcal") val bmrKcal: Double? = null,
     @SerialName("tdee_kcal") val tdeeKcal: Double? = null,
     @SerialName("daily_energy_kcal") val dailyEnergyKcal: Double? = null,
+    @SerialName("sugar_ideal_g") val sugarIdealG: Double? = null,
+    @SerialName("sugar_limit_g") val sugarLimitG: Double? = null,
     @SerialName("macronutrients") val macronutrients: MacroTargetsDto? = null,
     @SerialName("macro_split_pct") val macroSplitPct: MacroSplitDto? = null,
     @SerialName("water_target_glasses") val waterTargetGlasses: Int? = null
@@ -159,8 +162,9 @@ data class MealLogRequestDto(
     @SerialName("meal_type") val mealType: String?,
     @SerialName("consumed_weight_g") val consumedWeightG: Double?,
     @SerialName("nutrition") val nutrition: BasicNutritionDto,
-    @SerialName("hydration_ml") val hydrationMl: Double? = null,
-    @SerialName("logged_at") val loggedAt: Long
+    @SerialName("hydration_ml") val hydrationMl: Int? = null,
+    @SerialName("logged_at") val loggedAt: Long,
+    @SerialName("free_sugars_source") val freeSugarsSource: String? = null
 )
 
 @Serializable

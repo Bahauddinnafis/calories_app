@@ -42,4 +42,10 @@ interface WorkoutSessionDao {
 
     @Query("DELETE FROM workout_sessions WHERE clientId = :clientId")
     suspend fun hardDelete(clientId: String): Int
+
+    @Query("DELETE FROM workout_sessions WHERE deletedAt IS NOT NULL")
+    suspend fun purgeDeleted(): Int
+
+    @Query("UPDATE workout_sessions SET syncStatus = 'pending', remoteId = NULL WHERE deletedAt IS NULL")
+    suspend fun resetSyncState(): Int
 }

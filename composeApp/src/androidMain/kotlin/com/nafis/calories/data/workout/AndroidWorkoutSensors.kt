@@ -35,14 +35,14 @@ class AndroidWorkoutSensors(
     override val stepsSource: MetricSource
         get() = if (stepSensor != null) MetricSource.STEP_COUNTER else MetricSource.NONE
 
-    override fun stepCounts(): Flow<StepReading> {
+    override fun stepCounts(sinceMs: Long): Flow<StepReading> {
         val sensor = stepSensor ?: return emptyFlow()
         val manager = sensorManager ?: return emptyFlow()
         if (!isGranted(Manifest.permission.ACTIVITY_RECOGNITION)) return emptyFlow()
         return callbackFlow {
             val listener = object : SensorEventListener {
                 override fun onSensorChanged(event: SensorEvent) {
-                    trySend(StepReading(count = event.values[0].toLong(), timeMs = wallTimeOf(event)))
+                    trySend(StepReading(count = event.values[0].toLong(), timeMs = wallTimeOf(event.timestamp)))
                 }
 
                 override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
@@ -58,9 +58,11 @@ class AndroidWorkoutSensors(
         if (!isGranted(Manifest.permission.ACCESS_FINE_LOCATION)) return emptyFlow()
         return callbackFlow {
             val listener = LocationListener { location ->
+                val ageMs = (SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos) / NANOS_PER_MS
+                if (ageMs > MAX_FIX_AGE_MS) return@LocationListener
                 trySend(
                     LocationFix(
-                        timeMs = clock.now().toEpochMilliseconds(),
+                        timeMs = wallTimeOf(location.elapsedRealtimeNanos),
                         latitude = location.latitude,
                         longitude = location.longitude,
                         accuracyM = if (location.hasAccuracy()) location.accuracy.toDouble() else UNKNOWN_ACCURACY_M
@@ -89,9 +91,9 @@ class AndroidWorkoutSensors(
         }
     }
 
-    private fun wallTimeOf(event: SensorEvent): Long {
+    private fun wallTimeOf(elapsedRealtimeNanos: Long): Long {
         val nowMs = clock.now().toEpochMilliseconds()
-        val ageMs = (SystemClock.elapsedRealtimeNanos() - event.timestamp) / NANOS_PER_MS
+        val ageMs = (SystemClock.elapsedRealtimeNanos() - elapsedRealtimeNanos) / NANOS_PER_MS
         return nowMs - ageMs.coerceIn(0, MAX_EVENT_AGE_MS)
     }
 
@@ -103,5 +105,6 @@ class AndroidWorkoutSensors(
         const val UNKNOWN_ACCURACY_M = 999.0
         const val NANOS_PER_MS = 1_000_000L
         const val MAX_EVENT_AGE_MS = 60_000L
+        const val MAX_FIX_AGE_MS = 10_000L
     }
 }

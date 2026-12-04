@@ -31,6 +31,8 @@ class ImageStore(
         fileSystem.source(file).buffered().use { it.readByteArray() }
     }
 
+    fun absolutePath(relativePath: String): String = Path(baseDir, relativePath).toString()
+
     suspend fun delete(relativePath: String): Boolean = io {
         fileSystem.delete(Path(baseDir, relativePath), mustExist = false)
         true

@@ -1,5 +1,6 @@
 package com.nafis.calories.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -28,7 +29,9 @@ data class WorkoutSessionEntity(
     val catalogVersion: String,
     val syncStatus: String = SYNC_PENDING,
     val remoteId: String? = null,
-    val deletedAt: Long? = null
+    val deletedAt: Long? = null,
+    @ColumnInfo(defaultValue = "'[]'")
+    val pauseEventsJson: String = "[]"
 ) {
     companion object {
         const val SYNC_PENDING = "pending"

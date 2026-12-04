@@ -23,5 +23,10 @@ data class DailyInsightQuery(
     val waterGlasses: Int,
     val targetGlasses: Int,
     val mealCount: Int,
-    val goal: WeightGoal
+    val goal: WeightGoal,
+    val burnedKcal: Double? = null,
+    val workoutMinutes: Int? = null,
+    val freeSugarsG: Double? = null,
+    val freeSugarsKnownCount: Int? = null,
+    val sugarLimitG: Double? = null
 )

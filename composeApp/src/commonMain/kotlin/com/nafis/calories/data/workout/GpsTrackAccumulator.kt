@@ -10,6 +10,9 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 @Serializable
+data class TrackPoint(val timeMs: Long, val distanceM: Double)
+
+@Serializable
 data class GpsTrackState(
     val anchor: LocationFix? = null,
     val lastAccepted: LocationFix? = null,
@@ -18,7 +21,8 @@ data class GpsTrackState(
     val coveredMs: Long = 0,
     val peakSpeedKmh: Double? = null,
     val lastHopSpeedKmh: Double? = null,
-    val lastHopAtMs: Long? = null
+    val lastHopAtMs: Long? = null,
+    val recent: List<TrackPoint> = emptyList()
 )
 
 object GpsTrackAccumulator {
@@ -27,6 +31,7 @@ object GpsTrackAccumulator {
     const val MAX_GAP_MS = 15_000L
 
     private const val MIN_DISPLACEMENT_M = 5.0
+    private const val SPEED_WINDOW_MS = 5_000L
     private const val SIGNAL_TIMEOUT_MS = 10_000L
     private const val SPEED_TIMEOUT_MS = 10_000L
     private const val EARTH_RADIUS_M = 6_371_000.0
@@ -38,7 +43,8 @@ object GpsTrackAccumulator {
         val previous = state.lastAccepted
         if (previous != null && fix.timeMs <= previous.timeMs) return received
         if (!isRunning || previous == null || fix.timeMs - previous.timeMs > MAX_GAP_MS) {
-            return received.copy(lastAccepted = fix, anchor = fix)
+            val start = if (isRunning) listOf(TrackPoint(fix.timeMs, state.distanceM)) else emptyList()
+            return received.copy(lastAccepted = fix, anchor = fix, recent = start)
         }
 
         val anchor = state.anchor ?: fix
@@ -48,16 +54,21 @@ object GpsTrackAccumulator {
 
         val covered = received.copy(lastAccepted = fix, coveredMs = state.coveredMs + (fix.timeMs - previous.timeMs))
         if (hop < minDisplacement(anchor, fix)) return covered
+        val distance = state.distanceM + hop
+        val points = state.recent + TrackPoint(fix.timeMs, distance)
+        val base = points.lastOrNull { it.timeMs <= fix.timeMs - SPEED_WINDOW_MS }
+        val windowSpeed = base?.let { (distance - it.distanceM) / (fix.timeMs - it.timeMs) * MS_TO_KMH }
         return covered.copy(
             anchor = fix,
-            distanceM = state.distanceM + hop,
-            peakSpeedKmh = max(state.peakSpeedKmh ?: 0.0, hopSpeed),
-            lastHopSpeedKmh = hopSpeed,
-            lastHopAtMs = fix.timeMs
+            distanceM = distance,
+            peakSpeedKmh = windowSpeed?.let { max(state.peakSpeedKmh ?: 0.0, it) } ?: state.peakSpeedKmh,
+            lastHopSpeedKmh = windowSpeed ?: hopSpeed,
+            lastHopAtMs = fix.timeMs,
+            recent = if (base == null) points else points.filter { it.timeMs >= base.timeMs }
         )
     }
 
-    fun onPause(state: GpsTrackState): GpsTrackState = state.copy(anchor = null, lastAccepted = null)
+    fun onPause(state: GpsTrackState): GpsTrackState = state.copy(anchor = null, lastAccepted = null, recent = emptyList())
 
     fun currentSpeedKmh(state: GpsTrackState, nowMs: Long): Double {
         val hopAt = state.lastHopAtMs ?: return 0.0

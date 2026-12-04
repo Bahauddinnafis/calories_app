@@ -1,6 +1,8 @@
 package com.nafis.calories.data.repository
 
 import com.nafis.calories.data.sync.SyncTrigger
+import com.nafis.calories.domain.model.PauseEvent
+import com.nafis.calories.domain.model.PauseKind
 import com.nafis.calories.testing.FakeWorkoutSessionDao
 import com.nafis.calories.testing.TestClock
 import com.nafis.calories.testing.workoutSession
@@ -28,6 +30,21 @@ class WorkoutRepositoryImplTest {
 
         assertEquals(listOf(session), repository.observeSessions().first())
         assertEquals(listOf("a"), dao.getPendingSync().map { it.clientId })
+    }
+
+    @Test
+    fun pauseHistorySurvivesStorage() = runTest {
+        val pauses = listOf(
+            PauseEvent(startMs = 1_000, endMs = 6_000, kind = PauseKind.BEFORE_MOVING),
+            PauseEvent(startMs = 60_000, endMs = 85_000, kind = PauseKind.AUTO),
+            PauseEvent(startMs = 120_000, endMs = 130_000, kind = PauseKind.AFTER_MOVING)
+        )
+        val session = workoutSession("a", startedAt = 1_000).copy(pauses = pauses)
+
+        repository.save(session)
+
+        assertEquals(pauses, repository.observeSessions().first().single().pauses)
+        assertTrue(dao.getByClientId("a")!!.pauseEventsJson.contains("\"before_moving\""))
     }
 
     @Test

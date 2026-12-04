@@ -15,7 +15,7 @@ interface WorkoutTracker {
     fun start(type: WorkoutType)
     fun pause()
     fun resume()
-    suspend fun stop(): FinishResult
+    suspend fun stop(manualDistanceM: Double?): FinishResult
     fun discard()
     fun onAppForeground()
     fun acknowledgeAutoEnded()

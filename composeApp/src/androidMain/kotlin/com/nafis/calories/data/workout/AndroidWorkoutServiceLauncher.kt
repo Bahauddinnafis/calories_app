@@ -9,7 +9,7 @@ class AndroidWorkoutServiceLauncher(private val context: Context) : WorkoutServi
 
     private val log = Logger.withTag("WorkoutService")
 
-    override fun start() {
+    override fun start(usesGps: Boolean) {
         if (WorkoutTrackingService.foregroundServiceTypes(context) == null) {
             log.i { "No permission for a health or location foreground service; tracking in-process only" }
             return

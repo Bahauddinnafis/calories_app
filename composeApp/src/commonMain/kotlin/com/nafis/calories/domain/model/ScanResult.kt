@@ -218,11 +218,13 @@ data class Nutrition(
     val fiberG: Double?,
     val sodiumMg: Double?,
     val calciumMg: Double?,
-    val ironMg: Double?
+    val ironMg: Double?,
+    val freeSugarsG: Double? = null,
+    val freeSugarsSource: String? = null
 ) {
     fun hasAnyValue(): Boolean = listOf(
         energyKcal, proteinG, fatG, carbohydrateG, sugarG, saturatedFatG,
-        cholesterolMg, fiberG, sodiumMg, calciumMg, ironMg
+        cholesterolMg, fiberG, sodiumMg, calciumMg, ironMg, freeSugarsG
     ).any { it != null }
 
     fun scaled(factor: Double) = Nutrition(
@@ -236,7 +238,9 @@ data class Nutrition(
         fiberG = fiberG?.times(factor),
         sodiumMg = sodiumMg?.times(factor),
         calciumMg = calciumMg?.times(factor),
-        ironMg = ironMg?.times(factor)
+        ironMg = ironMg?.times(factor),
+        freeSugarsG = freeSugarsG?.times(factor),
+        freeSugarsSource = freeSugarsSource
     )
 
     companion object {

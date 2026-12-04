@@ -11,6 +11,7 @@ import com.nafis.calories.domain.model.FinishResult
 import com.nafis.calories.domain.model.GpsSignal
 import com.nafis.calories.domain.model.WorkoutTracking
 import com.nafis.calories.ui.platform.WorkoutPermissionState
+import com.nafis.calories.ui.platform.rememberBatteryOptimizationState
 import com.nafis.calories.ui.platform.rememberWorkoutPermissionState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -23,7 +24,11 @@ fun WorkoutScreen(viewModel: WorkoutViewModel) {
         WorkoutScreenState.Overview -> WorkoutOverviewScreen(
             state = state,
             onSelect = viewModel::select,
-            onOpenSession = viewModel::openSession
+            onOpenLive = viewModel::openLive,
+            onOpenSession = viewModel::openSession,
+            onRefreshSuggestions = viewModel::refreshSuggestions,
+            onSelectSuggestionMinutes = viewModel::selectSuggestionMinutes,
+            onStartSuggestion = viewModel::selectSuggestion
         )
         is WorkoutScreenState.Preparing -> {
             val usesGps = screen.type.tracking.usesGps
@@ -36,7 +41,8 @@ fun WorkoutScreen(viewModel: WorkoutViewModel) {
                 type = screen.type,
                 permission = permission,
                 gpsSignal = gpsSignal,
-                startBlockedReason = startBlockedReason(screen.type.tracking, permission, viewModel.hasStepSensor),
+                batteryOptimization = rememberBatteryOptimizationState(),
+                startBlockedReason = startBlockedReason(screen.type.tracking, permission, viewModel.hasStepSensor, state.hasWeight),
                 onStart = viewModel::start,
                 onBack = { viewModel.back() }
             )
@@ -58,11 +64,11 @@ fun WorkoutScreen(viewModel: WorkoutViewModel) {
         )
     }
 
-    if (state.showTooShort) {
+    state.unsavedReason?.let { reason ->
         AlertDialog(
             onDismissRequest = viewModel::continueAfterTooShort,
-            title = { Text("Sesi terlalu singkat") },
-            text = { Text("Sesi kurang dari 1 menit tidak disimpan. Lanjutkan sesi atau buang?") },
+            title = { Text("Sesi belum bisa disimpan") },
+            text = { Text(reason) },
             confirmButton = { TextButton(onClick = viewModel::continueAfterTooShort) { Text("Lanjutkan") } },
             dismissButton = { TextButton(onClick = viewModel::discard) { Text("Buang sesi") } }
         )
@@ -90,8 +96,10 @@ fun WorkoutScreen(viewModel: WorkoutViewModel) {
 private fun startBlockedReason(
     tracking: WorkoutTracking,
     permission: WorkoutPermissionState,
-    hasStepSensor: Boolean
+    hasStepSensor: Boolean,
+    hasWeight: Boolean
 ): String? {
+    if (!hasWeight) return "Lengkapi berat badan di profil agar kalori yang terbakar bisa dihitung."
     val canCountSteps = hasStepSensor && permission.canCountSteps
     return when (tracking) {
         WorkoutTracking.TIMED -> null
@@ -110,11 +118,12 @@ private fun startBlockedReason(
 }
 
 private fun autoEndedMessage(result: FinishResult): String {
-    val reason = "Sesi dijeda lebih dari 2 jam atau sudah berjalan 12 jam."
+    val reason = "Tidak ada gerakan atau sesi dijeda lebih dari 2 jam (total 6 jam), atau sesi sudah berjalan 12 jam."
     return when (result) {
         is FinishResult.Saved ->
             "$reason Sesi ${result.session.workoutName} disimpan dengan perkiraan ${WorkoutFormat.kcal(result.session.activeKcal)} kkal."
-        FinishResult.TooShort -> "$reason Durasi aktifnya kurang dari 1 menit sehingga tidak disimpan."
-        is FinishResult.Failed -> "$reason ${result.message}"
+        FinishResult.TooShort -> "$reason Waktu bergeraknya kurang dari 1 menit sehingga tidak disimpan."
+        FinishResult.NoMovement -> "$reason Tidak ada gerakan yang terdeteksi sehingga tidak disimpan."
+        is FinishResult.Failed -> "$reason ${result.message} Sesi belum dibuang dan akan dicoba disimpan lagi saat aplikasi dibuka."
     }
 }

@@ -15,6 +15,7 @@ import com.nafis.calories.domain.model.PackagedProduct
 import com.nafis.calories.domain.model.PendingScan
 import com.nafis.calories.domain.model.RemainingBudget
 import com.nafis.calories.domain.model.UserProfile
+import com.nafis.calories.domain.model.WorkoutDaySummary
 import com.nafis.calories.domain.model.formatKcalInt
 import com.nafis.calories.domain.repository.InsightRepository
 import com.nafis.calories.domain.repository.MealRecommendationRepository
@@ -23,6 +24,7 @@ import com.nafis.calories.domain.repository.PendingScanRepository
 import com.nafis.calories.domain.repository.ScanHistoryRepository
 import com.nafis.calories.domain.repository.UserProfileRepository
 import com.nafis.calories.domain.repository.WaterRepository
+import com.nafis.calories.domain.usecase.GetTodayWorkoutSummaryUseCase
 import com.nafis.calories.domain.usecase.LogMealUseCase
 import com.nafis.calories.utils.DailyTotals
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,7 +47,11 @@ data class DailySummary(
     val proteinG: Int = 0,
     val carbohydrateG: Int = 0,
     val fatG: Int = 0,
-    val hydrationMl: Double = 0.0
+    val hydrationMl: Double = 0.0,
+    val sugarG: Double = 0.0,
+    val sugarKnownCount: Int = 0,
+    val freeSugarsG: Double = 0.0,
+    val freeSugarsKnownCount: Int = 0
 )
 
 sealed interface RecommendationUiState {
@@ -75,7 +81,8 @@ private data class CoachingInput(
     val today: DailySummary,
     val targets: DailyTargets,
     val profile: UserProfile,
-    val waterGlasses: Int
+    val waterGlasses: Int,
+    val workout: WorkoutDaySummary
 )
 
 class HomeViewModel(
@@ -87,6 +94,7 @@ class HomeViewModel(
     private val productRepository: PackagedProductRepository,
     private val pendingScanRepository: PendingScanRepository,
     private val logMeal: LogMealUseCase,
+    todayWorkout: GetTodayWorkoutSummaryUseCase,
     private val clock: Clock
 ) : ViewModel() {
 
@@ -113,9 +121,10 @@ class HomeViewModel(
             today,
             profileRepository.dailyTargets,
             profileRepository.profile.filterNotNull(),
-            waterRepository.waterGlasses
-        ) { summary, targets, profile, water ->
-            CoachingInput(summary, targets, profile, HydrationRules.totalGlasses(water, summary.hydrationMl))
+            waterRepository.waterGlasses,
+            todayWorkout()
+        ) { summary, targets, profile, water, workout ->
+            CoachingInput(summary, targets, profile, HydrationRules.totalGlasses(water, summary.hydrationMl), workout)
         }
             .distinctUntilChanged()
 
@@ -125,7 +134,9 @@ class HomeViewModel(
             }
         }
 
-        val recommendationInput = coachingInput.map { it.copy(waterGlasses = 0) }.distinctUntilChanged()
+        val recommendationInput = coachingInput
+            .map { it.copy(waterGlasses = 0, workout = WorkoutDaySummary()) }
+            .distinctUntilChanged()
         viewModelScope.launch {
             combine(recommendationInput, recommendationReload) { input, _ -> input }.collectLatest { input ->
                 if (recommendations.value !is RecommendationUiState.Loaded) {
@@ -192,7 +203,11 @@ class HomeViewModel(
             proteinG = todays.sumOf { it.proteinG ?: 0.0 }.formatKcalInt(),
             carbohydrateG = todays.sumOf { it.carbohydrateG ?: 0.0 }.formatKcalInt(),
             fatG = todays.sumOf { it.fatG ?: 0.0 }.formatKcalInt(),
-            hydrationMl = todays.sumOf { it.hydrationMl ?: 0.0 }
+            hydrationMl = todays.sumOf { it.hydrationMl ?: 0.0 },
+            sugarG = todays.sumOf { it.sugarG ?: 0.0 },
+            sugarKnownCount = todays.count { it.sugarG != null },
+            freeSugarsG = todays.sumOf { it.freeSugarsG ?: 0.0 },
+            freeSugarsKnownCount = todays.count { it.freeSugarsG != null }
         )
     }
 
@@ -208,6 +223,23 @@ class HomeViewModel(
         waterGlasses = waterGlasses,
         targetGlasses = targets.waterTargetGlasses,
         mealCount = today.entries.size,
-        goal = profile.goal
+        goal = profile.goal,
+        burnedKcal = workout.burnedKcal.takeIf { workout.sessionCount > 0 }?.coerceAtMost(MAX_BURNED_KCAL),
+        workoutMinutes = workout.activeMinutes.takeIf { workout.sessionCount > 0 }?.coerceAtMost(MAX_WORKOUT_MINUTES),
+        freeSugarsG = today.freeSugarsG.takeIf { hasFreeSugars },
+        freeSugarsKnownCount = today.freeSugarsKnownCount
+            .coerceAtMost(today.entries.size)
+            .coerceAtMost(MAX_FREE_SUGARS_KNOWN_COUNT)
+            .takeIf { hasFreeSugars },
+        sugarLimitG = targets.sugarLimitG.takeIf { hasFreeSugars && it > 0 }
     )
+
+    private val CoachingInput.hasFreeSugars: Boolean
+        get() = today.freeSugarsKnownCount > 0
+
+    private companion object {
+        const val MAX_BURNED_KCAL = 10_000.0
+        const val MAX_WORKOUT_MINUTES = 1_440
+        const val MAX_FREE_SUGARS_KNOWN_COUNT = 50
+    }
 }

@@ -63,6 +63,15 @@ internal object DatabaseMigrations {
         "CREATE INDEX IF NOT EXISTS `index_workout_sessions_startedAt` ON `workout_sessions` (`startedAt`)"
     )
 
+    private val MIGRATION_14_15 = migration(14, 15,
+        "ALTER TABLE `workout_sessions` ADD COLUMN `pauseEventsJson` TEXT NOT NULL DEFAULT '[]'"
+    )
+
+    private val MIGRATION_15_16 = migration(15, 16,
+        "ALTER TABLE `scan_history_v2` ADD COLUMN `totalFreeSugarsG` REAL",
+        "ALTER TABLE `scan_history_v2` ADD COLUMN `freeSugarsSource` TEXT"
+    )
+
     val all: Array<Migration> = arrayOf(
         MIGRATION_4_5,
         MIGRATION_5_6,
@@ -73,7 +82,9 @@ internal object DatabaseMigrations {
         MIGRATION_10_11,
         MIGRATION_11_12,
         MIGRATION_12_13,
-        MIGRATION_13_14
+        MIGRATION_13_14,
+        MIGRATION_14_15,
+        MIGRATION_15_16
     )
 
     private fun migration(from: Int, to: Int, vararg statements: String): Migration =

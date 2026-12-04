@@ -147,6 +147,12 @@ data class NutritionDto(
     @SerialName("sugar_g")
     val sugarG: Double? = null,
 
+    @SerialName("free_sugars_g")
+    val freeSugarsG: Double? = null,
+
+    @SerialName("free_sugars_source")
+    val freeSugarsSource: String? = null,
+
     @SerialName("saturated_fat_g")
     val saturatedFatG: Double? = null,
 
@@ -197,6 +203,12 @@ data class NutritionTotalsDto(
 
     @SerialName("sugar_g")
     val sugarG: Double? = null,
+
+    @SerialName("free_sugars_g")
+    val freeSugarsG: Double? = null,
+
+    @SerialName("free_sugars_source")
+    val freeSugarsSource: String? = null,
 
     @SerialName("saturated_fat_g")
     val saturatedFatG: Double? = null,

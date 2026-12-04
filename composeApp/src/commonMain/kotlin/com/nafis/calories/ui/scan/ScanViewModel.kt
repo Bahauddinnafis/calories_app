@@ -16,6 +16,8 @@ import com.nafis.calories.domain.model.ScanStatus
 import com.nafis.calories.domain.repository.FoodAnalysisRepository
 import com.nafis.calories.domain.repository.PendingScanRepository
 import com.nafis.calories.domain.repository.ScanHistoryRepository
+import com.nafis.calories.domain.repository.UserProfileRepository
+import com.nafis.calories.domain.model.DailyTargets
 import com.nafis.calories.domain.usecase.AnalyzeFoodUseCase
 import com.nafis.calories.domain.usecase.GetScanDailyContextUseCase
 import kotlinx.coroutines.Job
@@ -39,10 +41,13 @@ class ScanViewModel(
     private val history: ScanHistoryRepository,
     private val pendingScans: PendingScanRepository,
     private val getDailyContext: GetScanDailyContextUseCase,
-    private val clock: Clock
+    private val clock: Clock,
+    profileRepository: UserProfileRepository
 ) : ViewModel() {
 
     private val log = Logger.withTag("ScanViewModel")
+
+    val dailyTargets: StateFlow<DailyTargets> = profileRepository.dailyTargets
 
     private val _uiState = MutableStateFlow<ScanUiState>(ScanUiState.Home)
     val uiState: StateFlow<ScanUiState> = _uiState.asStateFlow()

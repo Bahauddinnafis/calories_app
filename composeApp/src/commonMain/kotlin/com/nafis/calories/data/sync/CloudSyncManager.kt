@@ -19,6 +19,7 @@ import com.nafis.calories.data.repository.UserProfileRepositoryImpl
 import com.nafis.calories.data.repository.WaterRepositoryImpl
 import com.nafis.calories.core.network.NetworkMonitor
 import com.nafis.calories.domain.model.HydrationRules
+import com.nafis.calories.domain.model.SugarGuidance
 import com.nafis.calories.domain.repository.WaterRepository
 import io.ktor.client.call.body
 import io.ktor.http.HttpStatusCode
@@ -36,6 +37,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.roundToInt
 
 /**
  * Offline-first sync: Room and the key-value stores stay the source of truth for the UI.
@@ -50,6 +52,7 @@ class CloudSyncManager(
     private val pendingDeletions: PendingDeletionStore,
     private val syncTrigger: SyncTrigger,
     private val reanalyzer: OfflineReanalyzer,
+    private val workoutSyncer: WorkoutSyncer,
     private val networkMonitor: NetworkMonitor,
     storeFactory: KeyValueStoreFactory
 ) {
@@ -84,9 +87,12 @@ class CloudSyncManager(
         if (!ensureSession()) return@withLock
         step("offline reanalysis") { reanalyzer.run() }
         if (!ensureSession()) return@withLock
+        step("optional nutrients backfill") { requeueOptionalNutrientsOnce() }
         step("meal logs") { pushMealLogs() }
         if (!ensureSession()) return@withLock
         step("water") { syncWater() }
+        if (!ensureSession()) return@withLock
+        step("workouts") { workoutSyncer.sync() }
     }
 
     private suspend fun step(name: String, block: suspend () -> Unit) {
@@ -133,6 +139,7 @@ class CloudSyncManager(
             dao.resetSyncState()
             profileRepository.markDirty()
             pendingDeletions.clear()
+            workoutSyncer.onAccountChanged()
             log.i { "New account: local data queued for re-upload" }
         }
         state.edit { putString(KEY_SYNCED_USER_ID, userId) }
@@ -165,6 +172,13 @@ class CloudSyncManager(
                 log.w { "Meal log delete failed: HTTP ${response.status.value}" }
             }
         }
+    }
+
+    private suspend fun requeueOptionalNutrientsOnce() {
+        if (state.getBoolean(KEY_OPTIONAL_NUTRIENTS_BACKFILLED, false)) return
+        val requeued = dao.requeueSyncedWithOptionalNutrients()
+        state.edit { putBoolean(KEY_OPTIONAL_NUTRIENTS_BACKFILLED, true) }
+        if (requeued > 0) log.i { "Re-uploading $requeued meal logs with sugar or sodium data" }
     }
 
     private suspend fun pushMealLogs() {
@@ -205,10 +219,12 @@ class CloudSyncManager(
                     loggedAt = event.loggedAt
                 )
             )
-            if (!response.status.isSuccess()) {
-                log.w { "Water log upload failed: HTTP ${response.status.value}" }
+            val status = response.status
+            if (!status.isSuccess() && !SyncResponsePolicy.isFinalRejection(status)) {
+                log.w { "Water log upload postponed: HTTP ${status.value}" }
                 return
             }
+            if (!status.isSuccess()) log.w { "Water log rejected by server: HTTP ${status.value}" }
             waterRepository.removePendingEvent(event.clientId)
         }
         val today = api.getWaterToday()
@@ -236,10 +252,12 @@ class CloudSyncManager(
                 carbohydrateG = consumedCarbohydrateG,
                 fatG = consumedFatG,
                 sugarG = totalSugarG?.times(factor),
-                sodiumMg = totalSodiumMg?.times(factor)
+                sodiumMg = totalSodiumMg?.times(factor),
+                freeSugarsG = consumedFreeSugarsG
             ),
-            hydrationMl = consumedHydrationMl,
-            loggedAt = timestamp
+            hydrationMl = consumedHydrationMl?.roundToInt(),
+            loggedAt = timestamp,
+            freeSugarsSource = SugarGuidance.knownSource(freeSugarsSource)?.takeIf { totalFreeSugarsG != null }
         )
     }
 
@@ -247,5 +265,6 @@ class CloudSyncManager(
         const val DEBOUNCE_MS = 1_500L
         const val PREFS_NAME = "cloud_sync_state"
         const val KEY_SYNCED_USER_ID = "synced_user_id"
+        const val KEY_OPTIONAL_NUTRIENTS_BACKFILLED = "optional_nutrients_backfilled_v1"
     }
 }

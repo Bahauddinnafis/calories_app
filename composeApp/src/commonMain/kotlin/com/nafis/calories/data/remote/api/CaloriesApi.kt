@@ -5,6 +5,7 @@ import com.nafis.calories.data.remote.dto.MealLogRequestDto
 import com.nafis.calories.data.remote.dto.ProfileRequestDto
 import com.nafis.calories.data.remote.dto.RecalculateRequestDto
 import com.nafis.calories.data.remote.dto.WaterLogRequestDto
+import com.nafis.calories.data.remote.dto.WorkoutRequestDto
 import com.nafis.calories.domain.model.DailyInsightQuery
 import com.nafis.calories.domain.model.ScanDailyContext
 import io.ktor.client.HttpClient
@@ -72,6 +73,11 @@ class CaloriesApi(private val client: HttpClient) {
             parameter("target_glasses", query.targetGlasses)
             parameter("meal_count", query.mealCount)
             parameter("goal", query.goal.key)
+            parameter("burned_kcal", query.burnedKcal)
+            parameter("workout_minutes", query.workoutMinutes)
+            parameter("free_sugars_g", query.freeSugarsG)
+            parameter("free_sugars_known_count", query.freeSugarsKnownCount)
+            parameter("sugar_limit_g", query.sugarLimitG)
         }
 
     suspend fun getMealRecommendations(
@@ -120,6 +126,15 @@ class CaloriesApi(private val client: HttpClient) {
         client.post("api/v1/me/water-logs") { json(body) }
 
     suspend fun getWaterToday(): HttpResponse = client.get("api/v1/me/water-logs/today")
+
+    suspend fun createWorkout(body: WorkoutRequestDto): HttpResponse =
+        client.post("api/v1/me/workouts") { json(body) }
+
+    suspend fun deleteWorkout(clientId: String): HttpResponse =
+        client.delete("api/v1/me/workouts/$clientId")
+
+    suspend fun getWorkoutRecommendations(availableMinutes: Int): HttpResponse =
+        client.get("api/v1/recommendations/workouts") { parameter("available_minutes", availableMinutes) }
 
     private inline fun <reified T> HttpRequestBuilder.json(body: T) {
         contentType(ContentType.Application.Json)
